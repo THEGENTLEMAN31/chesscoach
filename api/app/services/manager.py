@@ -126,6 +126,19 @@ class SyncManager:
                     if username not in self._tasks:
                         self._locks.pop(username, None)
 
+    async def cancel(self, username: str) -> None:
+        """Annule le pipeline en cours d'un utilisateur (ex. suppression de compte).
+
+        Attend la fin effective de la tâche pour que le nettoyage de la base
+        ne se fasse pas concurremment à des écritures du pipeline.
+        """
+        task = self._tasks.get(username)
+        if task is None:
+            return
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        self._tasks.pop(username, None)
+
     async def status(self, username: str) -> dict:
         pending = await self._db.execute(
             "SELECT COUNT(*) AS n FROM games WHERE username=? AND status='synced'",

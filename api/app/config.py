@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     base_url: str = "http://localhost:8080"   # liens de vérification email
     verify_email: bool = False  # vérification email (Resend) — à activer
     resend_key: str | None = None
+    # Expéditeur par défaut : onboarding@resend.dev fonctionne sans domaine
+    # vérifié (utile en test). En prod, utiliser un domaine vérifié sur Resend.
+    resend_from: str = "Cavalel <onboarding@resend.dev>"
 
     # Seed admin : compte d'accès à la data historique (data réelle thegentleman31).
     seed_admin_password: str | None = None

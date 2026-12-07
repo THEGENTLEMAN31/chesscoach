@@ -133,7 +133,6 @@ async def ready() -> dict:
     except Exception:
         checks["analyzer"] = False
     # Disque (espace > 500MB)
-    import shutil
     try:
         total, used, free = shutil.disk_usage("/")
         checks["disk"] = free > 500 * 1024 * 1024
@@ -145,12 +144,6 @@ async def ready() -> dict:
     
     all_ok = all(checks.values())
     return {"ok": all_ok, "checks": checks}
-
-
-@app.get("/health")
-async def health() -> dict:
-    row = await (await app.state.db.execute("SELECT 1")).fetchone()
-    return {"ok": row is not None}
 
 
 @app.get("/api/health")

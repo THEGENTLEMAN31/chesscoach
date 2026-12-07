@@ -87,7 +87,25 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
 
     async def on_after_forgot_password(self, user: User, token: str,
                                        request: Request | None) -> None:
-        logger.info("Réinitialisation mot de passe pour %s : %s", user.email, token)
+        from .mailer import send_email
+
+        base = settings.base_url.rstrip("/")
+        link = f"{base}/reset-password?token={token}"
+        await send_email(
+            user.email,
+            "Réinitialisation de ton mot de passe Cavalel",
+            "Tu as demandé à réinitialiser ton mot de passe Cavalel.\n\n"
+            f"Ouvre ce lien (valable 1 heure) :\n{link}\n\n"
+            "Si tu n'es pas à l'origine de cette demande, ignore cet email : "
+            "ton mot de passe reste inchangé.",
+            html=(
+                "<p>Tu as demandé à réinitialiser ton mot de passe Cavalel.</p>"
+                f'<p><a href="{link}">Choisir un nouveau mot de passe</a> '
+                "(lien valable 1 heure).</p>"
+                "<p>Si tu n'es pas à l'origine de cette demande, ignore cet email : "
+                "ton mot de passe reste inchangé.</p>"
+            ),
+        )
 
 
 async def get_user_manager(session: AsyncSession = Depends(get_session)) -> AsyncIterator[UserManager]:
