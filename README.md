@@ -137,6 +137,9 @@ Toute la donnée métier est scopée par `username` (le pseudo canonique de la s
 | `GET` | `/api/health`, `/health` | Santé (base OK) — healthcheck Docker |
 | `POST` | `/api/auth/register` | Inscription (vérifie le pseudo sur chess.com, **casse normalisée**) |
 | `POST` | `/api/auth/jwt/login` · `/logout` | Login cookie httpOnly JWT / déconnexion |
+| `POST` | `/api/auth/password/forgot-password` · `/reset-password` | Réinitialisation par email (lien 1 h) |
+| `GET` | `/api/auth/export` | Export JSON des données du compte (parties + PGN, profil) |
+| `DELETE` | `/api/auth/account` | Suppression définitive (mot de passe + pseudo) |
 | `POST` | `/api/sync` | Sync + analyse historique (tâche de fond), « déjà en cours » → 409 |
 | `GET` | `/api/sync/status` | État du pipeline et analyse restante |
 | `POST` | `/api/sync/accept` | Accepte une partie analysée localement (idempotent) |
@@ -194,7 +197,8 @@ Voir `.env.example`. Réglages avancés dans `api/app/config.py`.
 | `SEED_ADMIN_PASSWORD` | — | Recrée `admin@chesscoach.io` au démarrage (env prod) |
 | `LLM_ENABLED` / `OPENROUTER_*` | `false` | Digest narratif (optionnel) |
 | `ANALYZER_URL` | `http://analyzer:8002` | Service moteur natif |
-| `VERIFY_EMAIL` / `RESEND_KEY` | `false`/— | Vérification email (à activer si besoin) |
+| `RESEND_KEY` / `RESEND_FROM` | —/`onboarding@resend.dev` | Email de reset de mot de passe (sans clé : lien dans les logs) |
+| `VERIFY_EMAIL` | `false` | Vérification email à l'inscription (à activer si besoin) |
 
 Réglages moteur/sync (`config.py`) : profondeur rapide `18` / blitz `16`, `movetime` 2 s, batch d'analyse 25, auto-sync toutes les 6 h (`sync_months` défaut 1), décalage horaire du joueur pour l'analyse « soirée ».
 
@@ -231,7 +235,7 @@ docker compose up -d --build
 caddy reload --config /etc/caddy/Caddyfile   # si Caddyfile changé
 ```
 
-**Surveillance** : le healthcheck Docker (`/api/health`) recrée un conteneur `restart: unless-stopped` défaillant ; une sonde externe (UptimeRobot / Kuma…) sur `/api/health` et `/` suffit pour l'alerte uptime.
+**Surveillance** : le healthcheck Docker (`/api/health`) recrée un conteneur `restart: unless-stopped` défaillant. En plus, un cron toutes les 5 min lance `scripts/uptime-check.sh` (page publique + `/api/health`), journalise dans `data/uptime/uptime.log` et alerte sur transition (down/recovered) via `ALERT_WEBHOOK` ou le bot Discord de `~/.hermes/.env`. Test manuel : `scripts/uptime-check.sh --test`.
 
 ---
 
@@ -258,15 +262,27 @@ chesscoach/
 │   ├── src/pages/          # Dashboard, Progression, Training, Games, GameReview, Import, Profile, Settings, Login, Register
 │   ├── src/lib/engine/     # Worker WASM (engine.ts, use-engine.ts)
 │   ├── src/lib/local/      # sql.js/IndexedDB, import, sync queue
-│   ├── src/lib/shared/     # portage TS du modèle d'éval/concepts (parité client/serveur)
+│   ├── src/lib/shared/     # portage TS eval/concepts + eval-vectors.json (parité)
 │   ├── public/engine/      # worker.js (committé) + stockfish.js/.wasm (vitrinés au build)
 │   └── Dockerfile, Caddyfile
-├── scripts/                # backup-db.sh, vendor-engine.mjs, e2e/
+├── api/tests/              # pytest (modèle d'éval)
+├── .github/workflows/      # CI (pytest + vitest + build)
+├── scripts/                # backup-db.sh, uptime-check.sh, vendor-engine.mjs, e2e/
 ├── data/                   # SQLite + cache (non versionné, bind-mount)
 └── docker-compose.yml
 ```
 
 ---
+
+## Qualité
+
+- **Vecteurs partagés** : `web/src/lib/shared/eval-vectors.json` est la référence
+  commune backend/frontend (win-probabilité, seuils, précision, ACPL).
+- `cd api && python -m pytest tests -q` teste `eval.py` sur ces vecteurs ;
+  `cd web && npm test` teste le portage TypeScript sur **les mêmes** vecteurs
+  (toute divergence client/serveur fait échouer la CI).
+- CI GitHub Actions (`.github/workflows/ci.yml`) : pytest + vitest + build à
+  chaque push/PR.
 
 ## Notes
 

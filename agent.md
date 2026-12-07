@@ -384,3 +384,18 @@ chacun avec exploration du code + recherches web. Rapport consolidé ci-dessous.
 7. UX polish : EloChart interactif, EvalBar, micro-interactions, accessibilité
 
 > Statut : nota bene / TO-DO à traiter au fil des prochaines sessions. Non engagé sauf indication.
+
+## Passe 07/12/2026 — compte, qualité, exploitation
+- **Prod commitée** : les 6 fichiers moteur/UI déployés mais non versionnés sont committés et poussés
+  (`2101249`), avec staging/rapports de test ignorés.
+- **Mot de passe oublié** : pages `/forgot-password` + `/reset-password`, transport Resend
+  (`api/app/mailer.py`), lien 1 h ; sans `RESEND_KEY` le lien part dans les logs API (dépannage).
+- **RGPD** : `GET /api/auth/export` (JSON parties+PGN, profil, objectifs, digests) et
+  `DELETE /api/auth/account` (mot de passe + pseudo recopiés, pipeline annulé avant purge).
+- **Digest hebdo** : visible sur le Dashboard (générer/regénérer), au lieu d'un endpoint inutilisé.
+- **Parité eval testée** : `web/src/lib/shared/eval-vectors.json` + pytest (backend) + vitest (frontend).
+- **CI** GitHub Actions : pytest + vitest + build.
+- **Uptime** : `scripts/uptime-check.sh` (cron 5 min, alerte Discord/webhook sur transition).
+- **UX** : ErrorBoundary, page 404, meta Open Graph/Twitter, robots.txt.
+- **Base URL** corrigée dans `.env` (cavalel.josebonga.com) : les liens email ne pointent plus
+  vers l'ancien domaine.
