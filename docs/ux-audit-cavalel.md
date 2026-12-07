@@ -118,7 +118,7 @@ Hauteur réelle des pages (écrans de 844 px en mobile, 900 px en desktop) :
 7. Profil : même cadence par défaut que le Dashboard.
 8. Échiquier : coups au clavier (sélection de case + saisie SAN/UCI).
 
-## Écrans à refondre en premier (proposition)
+## Écrans à refondre en premier (validé)
 
 1. **Entraînement** : P0 solution visible + échiquier desktop + session.
 2. **Parties** : P0 200 cartes + recherche.
@@ -126,3 +126,52 @@ Hauteur réelle des pages (écrans de 844 px en mobile, 900 px en desktop) :
 
 Le Dashboard vient ensuite : il est globalement sain, mais il doit devenir le
 point d'entrée d'une session, pas un tableau de bord de sept cartes.
+
+## Ce que l'étude Lichess change
+
+L'étude est dans `docs/ux-lichess-patterns.md` (534 lignes, chaque affirmation
+adossée à un fichier de `lichess-org/lila`). Cinq décisions qui en découlent et
+qui sont déjà dans les maquettes (`docs/ux-mockups/index.html`) :
+
+1. **Feedback en place, jamais en modal.** Le panneau de correction remplace son
+   contenu sous l'échiquier (init / bon / raté / terminé), sans déplacer la page.
+2. **Solution retardée et progressive.** Indice distinct de la solution, solution
+   en style secondaire, métadonnées masquées pendant la recherche.
+3. **Bande de session.** Des carrés vert/rouge pour les exercices précédents,
+   plutôt qu'un simple « 3/5 ». Dix résultats suffisent.
+4. **Un seul panneau d'onglets sous l'échiquier.** Coups, Moments clés,
+   Variantes, Teste-toi. Un seul contenu visible, hauteur plafonnée.
+5. **Parité clavier avec aide.** `← → ↑ ↓`, `Espace`, `P`, `F`, `?`, en ignorant
+   les champs de saisie et les dialogues. Lichess joue aussi la saisie SAN/UCI
+   (`e2e4`, `Nc3`) : c'est la réponse à l'inaccessibilité de l'échiquier.
+
+## Plan d'exécution proposé
+
+**Lot 0 — quick win (1 séance courte, avant la refonte)**
+Masquer `exercise.line` tant que `revealed` est faux dans `Training.tsx`.
+C'est le P0 n°1, la correction tient en une condition. À faire valider, car cela
+retire une information de l'écran.
+
+**Lot 1 — primitives (1 séance)**
+`Button` (variantes manquantes + `loading`), `IconButton`, `Tabs`, `Kbd`,
+`EmptyState`, `InlineError`, `Dialog`/`Sheet`, `useHotkeys`. Les maquettes
+utilisent déjà cette grammaire ; sans elle, chaque page rebricole ses classes.
+
+**Lot 2 — Entraînement (2 séances)**
+Session de 10, feedback à états, solution masquée, échiquier plafonné à
+`min(62vh, 560px)`, actions sous l'échiquier, écran de fin, raccourcis.
+Critère : en 1440×900, échiquier + action visibles sans scroll ; aucune solution
+avant réponse.
+
+**Lot 3 — Parties (1 à 2 séances)**
+Recherche (adversaire, ouverture), pagination 25 + « charger plus », restauration
+du scroll, ligne allégée. Critère : la page ne dépasse pas 2 écrans, une partie
+précise se trouve en moins de 10 secondes.
+
+**Lot 4 — Revue (2 séances)**
+Liste des coups sous l'échiquier, onglets, barre de navigation unique, aide
+clavier, ligne de position sur la courbe. Critère : liste des coups visible sans
+scroll sur mobile ; `← → ↑ ↓` et `F` fonctionnels.
+
+Ordre recommandé : Lot 0, puis 1, puis 2, 3, 4. Chaque lot est un commit séparé
+et vérifiable en prod (captures avant/après).
