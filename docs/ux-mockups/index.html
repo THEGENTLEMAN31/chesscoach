@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cavalel — maquettes de refonte</title>
+<style>
+  :root{
+    --surface:#0b0e11; --surface-2:#12161a; --surface-3:#1a2025;
+    --line:#20262c; --line-strong:#2c343c;
+    --ink:#e8ebee; --muted:#a6afb9; --subtle:#7c8792;
+    --accent:#6fa8dc; --accent-ink:#0b0e11; --accent-soft:#16283a;
+    --up:#4cc38a; --down:#f06a6a; --warn:#e3b341;
+    --board-light:#9aa7b2; --board-dark:#5c6975;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{background:#07090b}
+  body{
+    margin:0; padding:48px 32px 96px; color:var(--ink);
+    font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1520px;margin:0 auto}
+  h1{font-size:30px;line-height:1.2;letter-spacing:-.02em;margin:0 0 8px}
+  h2{font-size:20px;letter-spacing:-.01em;margin:56px 0 4px}
+  h3{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--subtle);margin:0 0 14px;font-weight:600}
+  p{margin:0}
+  .lead{color:var(--muted);max-width:80ch}
+  .kicker{color:var(--accent);font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .tiny{font-size:11px}
+  .row{display:flex;align-items:center;gap:10px}
+  .between{justify-content:space-between}
+  .wraprow{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;margin-top:18px}
+  .note{color:var(--subtle);font-size:13px;margin-top:6px;max-width:70ch}
+
+  /* ---------- cadre mobile ---------- */
+  .phone{
+    width:390px;height:844px;flex:none;position:relative;overflow:hidden;
+    background:var(--surface);border:1px solid var(--line-strong);border-radius:34px;
+    box-shadow:0 24px 60px rgba(0,0,0,.55);
+  }
+  .screen{height:100%;display:flex;flex-direction:column}
+  .appbar{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;
+    padding:0 14px;border-bottom:1px solid var(--line);background:rgba(11,14,17,.85)}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}
+  .logo{width:28px;height:28px;border-radius:9px;background:var(--accent);display:grid;place-items:center;
+    color:var(--accent-ink);font-size:16px;font-weight:800}
+  .appbar .row{gap:14px;color:var(--muted)}
+  .content{flex:1;overflow:hidden;padding:18px 16px 0;display:flex;flex-direction:column;gap:14px}
+  .bottomnav{height:62px;flex:none;border-top:1px solid var(--line);background:var(--surface-2);
+    display:grid;grid-template-columns:repeat(5,1fr);align-items:center;font-size:10px;color:var(--muted)}
+  .bottomnav span{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .bottomnav .on{color:var(--accent)}
+  .navicon{width:18px;height:18px;display:grid;place-items:center;font-size:15px;line-height:1}
+  .bottomnav span:nth-child(1) .navicon::before{content:"▦"}
+  .bottomnav span:nth-child(2) .navicon::before{content:"☰"}
+  .bottomnav span:nth-child(3) .navicon::before{content:"◎"}
+  .bottomnav span:nth-child(4) .navicon::before{content:"▥"}
+  .bottomnav span:nth-child(5) .navicon::before{content:"○"}
+
+  /* ---------- pièces d'interface ---------- */
+  .card{background:var(--surface-2);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .card.hero{background:linear-gradient(180deg,rgba(111,168,220,.07),transparent 70%);border-color:rgba(111,168,220,.28)}
+  .card.flat{background:var(--surface-2);padding:12px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 16px;
+    border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
+    font-size:14px;font-weight:600;white-space:nowrap}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.sm{height:34px;padding:0 12px;font-size:12.5px;border-radius:8px}
+  .btn.tall{height:48px;font-size:15px}
+  .btn.ghost{background:transparent}
+  .btn.block{width:100%}
+  .linkish{color:var(--muted);font-size:12.5px;font-weight:600}
+  .chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:7px;
+    border:1px solid var(--line);background:var(--surface-3);color:var(--muted);font-size:11.5px;font-weight:600}
+  .chip.acc{border-color:rgba(111,168,220,.35);background:rgba(111,168,220,.12);color:var(--accent)}
+  .seg{display:flex;gap:4px;padding:3px;border:1px solid var(--line);background:var(--surface-2);border-radius:10px}
+  .seg > span{flex:1;text-align:center;padding:6px 8px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--muted)}
+  .seg > span.on{background:var(--surface-3);color:var(--ink)}
+  .input{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border:1px solid var(--line);
+    border-radius:10px;background:var(--surface-2);color:var(--subtle);font-size:13.5px}
+  .dots{display:flex;gap:4px}
+  .dots i{width:16px;height:5px;border-radius:99px;background:var(--surface-3)}
+  .dots i.done{background:var(--accent)}
+  .dots i.cur{background:var(--accent);box-shadow:0 0 0 2px rgba(111,168,220,.25)}
+  .dots i.ok{background:var(--up)}
+  .dots i.ko{background:var(--down)}
+  .dots i.cur.ko{background:var(--down)}
+  .divider{height:1px;background:var(--line)}
+
+  /* ---------- échiquier ---------- */
+  .board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:8px;overflow:hidden;
+    user-select:none}
+  .sq{display:grid;place-items:center;font-size:30px;line-height:1}
+  .board.lg .sq{font-size:44px}
+  .board .l{background:var(--board-light)}
+  .board .d{background:var(--board-dark)}
+  .board .sel{box-shadow:inset 0 0 0 3px var(--accent)}
+  .board .last{background:rgba(255,196,0,.34)}
+  .board .hint{position:relative}
+  .board .hint::after{content:"";position:absolute;width:28%;height:28%;border-radius:99px;background:rgba(12,16,20,.3)}
+  .w{color:#f4f7fa;text-shadow:0 0 1px rgba(0,0,0,.8),0 1px 0 rgba(0,0,0,.35)}
+  .b{color:#1b2127;text-shadow:0 0 1px rgba(255,255,255,.6)}
+  .evalbar{width:12px;border-radius:6px;overflow:hidden;background:#23292f;display:flex;flex-direction:column}
+  .evalbar > i{display:block;background:#eef2f6;height:62%}
+
+  /* ---------- cadre desktop ---------- */
+  .desk{width:1120px;flex:none;border:1px solid var(--line-strong);border-radius:14px;overflow:hidden;
+    display:grid;grid-template-columns:216px 1fr;background:var(--surface);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .side{background:var(--surface-2);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+  .side .brand{padding:6px 8px 18px}
+  .sidenav{display:flex;flex-direction:column;gap:3px}
+  .sidenav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--muted);
+    font-size:13px;font-weight:600;text-decoration:none}
+  .sidenav a.on{background:var(--surface-3);color:var(--ink)}
+  .dmain{padding:22px 26px;min-height:760px;display:flex;flex-direction:column;gap:16px}
+  .dbar{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .dtitle{font-size:21px;font-weight:650;letter-spacing:-.01em}
+  .split{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+  .panel{background:var(--surface-2);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px}
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-4px -2px 4px}
+  .tabs span{padding:8px 10px;font-size:12.5px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+  .tabs span.on{color:var(--ink);border-bottom-color:var(--accent)}
+  .grow{flex:1}
+  .stat{display:flex;flex-direction:column;gap:2px}
+  .stat b{font-size:20px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px;color:var(--subtle);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+  .kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:5px;
+    border:1px solid var(--line-strong);background:var(--surface-3);font-size:11px;font-weight:600;color:var(--muted)}
+
+  /* ---------- notes ---------- */
+  .notes{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:8px;max-width:1000px}
+  .notes li{display:flex;gap:10px;color:var(--muted);font-size:13.5px;line-height:1.5}
+  .notes b{flex:none;width:20px;height:20px;border-radius:6px;background:var(--accent-soft);
+    color:var(--accent);display:grid;place-items:center;font-size:11px;margin-top:1px}
+  .rule{height:1px;background:var(--line);margin:64px 0 0}
+  .badge{position:absolute;width:22px;height:22px;border-radius:7px;background:var(--accent);color:var(--accent-ink);
+    font-size:11px;font-weight:800;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.5);z-index:5}
+  .legend{font-size:12px;color:var(--subtle);margin-top:10px}
+  .tag{display:inline-block;padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:700;letter-spacing:.02em}
+  .tag.fix{background:rgba(76,195,138,.14);color:var(--up)}
+  .tag.new{background:rgba(111,168,220,.14);color:var(--accent)}
+  .tag.cut{background:rgba(240,106,106,.13);color:var(--down)}
+  @media (max-width:1200px){ .desk{transform-origin:top left} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker">Maquettes · 7 décembre 2026</div>
+  <h1>Refonte de trois écrans Cavalel</h1>
+  <p class="lead">
+    Entraînement, Parties, Revue. Chaque écran est montré en mobile et en desktop,
+    avec l'état qui pose problème et l'état corrigé. Ce sont des maquettes
+    statiques : aucun code de production n'est modifié à ce stade.
+  </p>
+
+  <!-- ============================================================ ENTRAÎNEMENT -->
+  <h2>1. Entraînement</h2>
+  <p class="muted" style="max-width:80ch">
+    Problème : la solution s'affiche avant la réponse, l'échiquier déborde de l'écran desktop,
+    et « Suivant » boucle sans fin. La refonte introduit une session de 10 exercices,
+    masque la correction et remet les actions sous l'échiquier.
+  </p>
+
+  <div class="wraprow">
+    <!-- mobile avant -->
+    <div>
+      <h3 style="margin-bottom:10px">Mobile · avant de répondre</h3>
+      <div class="phone">
+        <div class="screen">
+          <div class="appbar">
+            <div class="brand"><span class="logo">♞</span>Cavalel</div>
+            <div class="row"><span>⚙</span><span>☀</span><span>⏻</span></div>
+          </div>
+          <div class="content" style="gap:12px">
+            <div class="row between">
+              <div>
+                <div class="tiny muted" style="font-weight:600">Entraînement</div>
+                <div style="font-size:19px;font-weight:650;letter-spacing:-.01em">Exercice 3 sur 10</div>
+              </div>
+              <span class="linkish">Quitter</span>
+            </div>
+            <div class="dots">
+              <i class="ok"></i><i class="ko"></i><i class="cur"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <div class="card" style="padding:12px 14px">
+              <div class="row" style="gap:8px;flex-wrap:wrap">
+                <span class="chip acc">Milieu de jeu</span>
+                <span class="chip">Meilleur plan</span>
+              </div>
+              <p style="margin-top:9px;font-size:14px">
+                <b>Aux Noirs de jouer.</b> Trouve le meilleur plan, pas seulement un coup légal.
+              </p>
+            </div>
+            <div class="board sm" id="b-train-1" style="font-size:31px"></div>
+            <div class="row between" style="margin-top:2px">
+              <button class="btn sm ghost">Indice</button>
+              <div class="row" style="gap:14px">
+                <span class="linkish">Passer</span>
+                <span class="linkish">Voir la solution</span>
+              </div>
+            </div>
+            <div class="card flat" style="background:transparent;border-style:dashed">
+              <p class="small muted">
+                La correction, la suite de la partie et l'explication apparaîtront
+                après ta réponse. Plus de solution visible à côté de l'échiquier.
+              </p>
+            </div>
+          </div>
+          <div class="bottomnav">
+            <span><span class="navicon"></span>Aujourd'hui</span>
+            <span><span class="navicon"></span>Parties</span>
+            <span class="on"><span class="navicon"></span>Entraînement</span>
+            <span><span class="navicon"></span>Progression</span>
+            <span><span class="navicon"></span>Profil</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- mobile après -->
+    <div>
+      <h3 style="margin-bottom:10px">Mobile · après la réponse</h3>
+      <div class="phone">
+        <div class="screen">
+          <div class="appbar">
+            <div class="brand"><span class="logo">♞</span>Cavalel</div>
+            <div class="row"><span>⚙</span><span>☀</span><span>⏻</span></div>
+          </div>
+          <div class="content" style="gap:12px">
+            <div class="row between">
+              <div>
+                <div class="tiny muted" style="font-weight:600">Entraînement</div>
+                <div style="font-size:19px;font-weight:650;letter-spacing:-.01em">Exercice 3 sur 10</div>
+              </div>
+              <span class="linkish">Quitter</span>
+            </div>
+            <div class="dots">
+              <i class="ok"></i><i class="ko"></i><i class="cur ko"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <div class="board sm" id="b-train-2" style="font-size:27px;width:320px;margin:0 auto"></div>
+            <div class="card" style="border-color:rgba(240,106,106,.35);background:rgba(240,106,106,.06);padding:12px 14px">
+              <div class="row between">
+                <b style="font-size:14px;color:#ff9b9b">Raté · le coup était Rd7</b>
+                <span class="tiny muted">−41 points</span>
+              </div>
+              <p class="small muted" style="margin-top:5px">
+                a5 attaque sans développer. Rd7 couvre e6 et prépare le roque long.
+              </p>
+            </div>
+            <div class="row" style="gap:8px">
+              <button class="btn sm ghost" style="flex:1">Rejouer</button>
+              <button class="btn sm primary" style="flex:2">Exercice suivant →</button>
+            </div>
+            <div class="card flat">
+              <div class="row between" style="margin-bottom:8px">
+                <span class="small" style="font-weight:650">Suite de la partie</span>
+                <span class="tiny muted">4 coups</span>
+              </div>
+              <p class="small muted">Rd7 · c4 · O-O-O · exd5</p>
+              <span class="tiny" style="color:var(--accent);font-weight:600">Voir la partie complète →</span>
+            </div>
+          </div>
+          <div class="bottomnav">
+            <span><span class="navicon"></span>Aujourd'hui</span>
+            <span><span class="navicon"></span>Parties</span>
+            <span class="on"><span class="navicon"></span>Entraînement</span>
+            <span><span class="navicon"></span>Progression</span>
+            <span><span class="navicon"></span>Profil</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- desktop -->
+    <div>
+      <h3 style="margin-bottom:10px">Desktop 1440×900 · avant de répondre</h3>
+      <div class="desk">
+        <div class="side">
+          <div class="brand"><span class="logo">♞</span>Cavalel</div>
+          <div class="sidenav">
+            <a href="#">▦ Aujourd'hui</a>
+            <a href="#">☰ Parties</a>
+            <a class="on" href="#">◎ Entraînement</a>
+            <a href="#">▥ Progression</a>
+            <a href="#">○ Profil</a>
+          </div>
+          <div class="grow"></div>
+          <div class="sidenav"><a href="#">⚙ Réglages</a><a href="#">T thegentleman31</a></div>
+        </div>
+        <div class="dmain">
+          <div class="dbar">
+            <div>
+              <div class="tiny muted" style="font-weight:600">Session du jour</div>
+              <div class="dtitle">Entraînement</div>
+            </div>
+            <div class="row" style="gap:14px">
+              <span class="small muted">Exercice 3 sur 10</span>
+              <div class="dots" style="gap:5px">
+                <i class="done"></i><i class="done"></i><i class="cur"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <span class="linkish">Quitter</span>
+            </div>
+          </div>
+          <div class="split" style="grid-template-columns:minmax(0,1fr) 360px">
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div class="card" style="padding:12px 14px">
+                <div class="row" style="gap:8px">
+                  <span class="chip acc">Milieu de jeu</span>
+                  <span class="chip">Meilleur plan</span>
+                  <span class="small muted" style="margin-left:auto">Position 13</span>
+                </div>
+                <p style="margin-top:8px;font-size:14.5px">
+                  <b>Aux Noirs de jouer.</b> Trouve le meilleur plan, pas seulement un coup légal.
+                </p>
+              </div>
+              <div class="board lg" id="b-train-3" style="max-width:560px"></div>
+              <div class="row between" style="max-width:560px">
+                <button class="btn ghost">Indice</button>
+                <div class="row" style="gap:16px">
+                  <span class="linkish">Passer</span>
+                  <span class="linkish">Voir la solution</span>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div class="panel">
+                <div class="row between"><b class="small">Ta session</b><span class="chip acc">2 / 4</span></div>
+                <div class="row" style="gap:18px">
+                  <div class="stat"><b>50%</b><span>Trouvés</span></div>
+                  <div class="stat"><b>4</b><span>Restants</span></div>
+                  <div class="stat"><b>+2</b><span>Série</span></div>
+                </div>
+                <div class="divider"></div>
+                <span class="tiny muted" style="font-weight:600;text-transform:uppercase;letter-spacing:.07em">Concepts</span>
+                <div class="row" style="flex-wrap:wrap;gap:6px">
+                  <span class="chip">Milieu de jeu</span><span class="chip">Sécurité du roi</span><span class="chip">Tactique</span>
+                </div>
+              </div>
+              <div class="panel" style="border-style:dashed;background:transparent">
+                <b class="small">Correction</b>
+                <p class="small muted">
+                  Elle s'affichera ici après ta réponse : meilleur coup, perte en points de
+                  probabilité, explication courte, puis la suite de la partie.
+                </p>
+                <div class="row" style="gap:8px">
+                  <span class="kbd">Espace</span><span class="tiny muted">indice</span>
+                  <span class="kbd">P</span><span class="tiny muted">passer</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <ol class="notes">
+    <li><b>1</b> <span class="tag fix">corrigé</span> La solution n'est plus à l'écran : ni « meilleur coup », ni liste des coups, ni nom de l'adversaire. Le concept suffit pour orienter.</li>
+    <li><b>2</b> <span class="tag new">nouveau</span> Trois actions explicites : <b>Indice</b>, <b>Passer</b>, <b>Voir la solution</b>. Le bouton ambigu « Suivant » disparaît avant la réponse.</li>
+    <li><b>3</b> <span class="tag new">nouveau</span> Après la réponse : verdict + raison en une phrase, puis deux actions, <b>Rejouer</b> et <b>Exercice suivant</b>. Le score et la série sont mis à jour.</li>
+    <li><b>4</b> <span class="tag fix">corrigé</span> La suite de la partie n'apparaît qu'après la réponse, avec un lien vers la partie complète. Fin de session : écran de bilan avec score, concepts ratés et bouton « Refaire les ratés ».</li>
+  </ol>
+
+  <div class="rule"></div>
+
+  <!-- ============================================================ PARTIES -->
+  <h2>2. Parties</h2>
+  <p class="muted" style="max-width:80ch">
+    Problème : 200 cartes rendues d'un bloc (19,9 écrans sur mobile), aucune recherche.
+    La refonte pagine, cherche, et réduit chaque ligne à ce qui sert à choisir une partie.
+  </p>
+
+  <div class="wraprow">
+    <div>
+      <h3 style="margin-bottom:10px">Mobile · liste + recherche</h3>
+      <div class="phone">
+        <div class="screen">
+          <div class="appbar">
+            <div class="brand"><span class="logo">♞</span>Cavalel</div>
+            <div class="row"><span>⚙</span><span>☀</span><span>⏻</span></div>
+          </div>
+          <div class="content" style="gap:11px">
+            <div class="row between">
+              <div style="font-size:20px;font-weight:650;letter-spacing:-.01em">Parties</div>
+              <span class="small muted">5 505 analysées</span>
+            </div>
+            <div class="input">⌕&nbsp; Adversaire, ouverture…</div>
+            <div class="seg"><span class="on">Tous</span><span>Rapide</span><span>Blitz</span><span>Bullet</span></div>
+            <div class="row between">
+              <div class="row" style="gap:6px"><span class="chip acc">Analysées</span><span class="chip">En attente</span></div>
+              <span class="linkish">Trier : récent</span>
+            </div>
+            <div class="row between" style="margin-top:2px">
+              <span class="tiny muted" style="font-weight:700;letter-spacing:.05em;text-transform:uppercase">Lundi 7 décembre</span>
+              <span class="tiny muted">9 parties</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:7px">
+              <div class="card flat" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-left:3px solid var(--down)">
+                <div style="flex:1;min-width:0">
+                  <div class="row" style="gap:6px"><b style="font-size:13.5px">conkz45</b><span class="tiny muted">· tu avais les Noirs</span></div>
+                  <div class="tiny muted" style="margin-top:1px">Scandinave · Blitz · 21:43</div>
+                </div>
+                <div style="text-align:right"><div class="small" style="font-weight:700;color:var(--down)">Défaite</div><div class="tiny muted">74,3 %</div></div>
+              </div>
+              <div class="card flat" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-left:3px solid var(--up)">
+                <div style="flex:1;min-width:0">
+                  <div class="row" style="gap:6px"><b style="font-size:13.5px">jimmysaco</b><span class="tiny muted">· tu avais les Blancs</span></div>
+                  <div class="tiny muted" style="margin-top:1px">Dame · Blitz · 18:02</div>
+                </div>
+                <div style="text-align:right"><div class="small" style="font-weight:700;color:var(--up)">Victoire</div><div class="tiny muted">80,3 %</div></div>
+              </div>
+              <div class="card flat" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-left:3px solid var(--up)">
+                <div style="flex:1;min-width:0">
+                  <div class="row" style="gap:6px"><b style="font-size:13.5px">mansour12</b><span class="tiny muted">· tu avais les Blancs</span></div>
+                  <div class="tiny muted" style="margin-top:1px">Dame · Blitz · 17:55</div>
+                </div>
+                <div style="text-align:right"><div class="small" style="font-weight:700;color:var(--up)">Victoire</div><div class="tiny muted">79,5 %</div></div>
+              </div>
+              <div class="card flat" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-left:3px solid var(--up)">
+                <div style="flex:1;min-width:0">
+                  <div class="row" style="gap:6px"><b style="font-size:13.5px">sayed-negm</b><span class="tiny muted">· tu avais les Blancs</span></div>
+                  <div class="tiny muted" style="margin-top:1px">Pirc · Blitz · 17:41</div>
+                </div>
+                <div style="text-align:right"><div class="small" style="font-weight:700;color:var(--up)">Victoire</div><div class="tiny muted">79,8 %</div></div>
+              </div>
+            </div>
+            <div class="card flat" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:600;border-style:dashed;background:transparent">
+              Charger les 25 suivantes <span class="tiny">· 25 sur 5 505</span>
+            </div>
+          </div>
+          <div class="bottomnav">
+            <span><span class="navicon"></span>Aujourd'hui</span>
+            <span class="on"><span class="navicon"></span>Parties</span>
+            <span><span class="navicon"></span>Entraînement</span>
+            <span><span class="navicon"></span>Progression</span>
+            <span><span class="navicon"></span>Profil</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h3 style="margin-bottom:10px">Desktop · tableau et pagination</h3>
+      <div class="desk">
+        <div class="side">
+          <div class="brand"><span class="logo">♞</span>Cavalel</div>
+          <div class="sidenav">
+            <a href="#">▦ Aujourd'hui</a>
+            <a class="on" href="#">☰ Parties</a>
+            <a href="#">◎ Entraînement</a>
+            <a href="#">▥ Progression</a>
+            <a href="#">○ Profil</a>
+          </div>
+          <div class="grow"></div>
+          <div class="sidenav"><a href="#">⚙ Réglages</a><a href="#">T thegentleman31</a></div>
+        </div>
+        <div class="dmain">
+          <div class="dbar">
+            <div>
+              <div class="tiny muted" style="font-weight:600">5 505 parties analysées</div>
+              <div class="dtitle">Parties</div>
+            </div>
+            <div class="row" style="gap:10px">
+              <div class="input" style="width:280px">⌕&nbsp; Adversaire, ouverture…</div>
+              <button class="btn sm primary">+ Importer</button>
+            </div>
+          </div>
+          <div class="row between">
+            <div class="seg" style="width:360px"><span class="on">Tous</span><span>Rapide</span><span>Blitz</span><span>Bullet</span></div>
+            <div class="row" style="gap:6px"><span class="chip acc">Analysées</span><span class="chip">En attente</span><span class="chip">Trier : récent</span></div>
+          </div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line);font-size:11px;color:var(--subtle);text-transform:uppercase;letter-spacing:.06em;font-weight:700">
+              <span style="width:88px">Résultat</span><span style="flex:1">Adversaire</span><span style="width:190px">Ouverture</span><span style="width:80px">Cadence</span><span style="width:84px;text-align:right">Précision</span><span style="width:86px;text-align:right">Date</span>
+            </div>
+            <div class="row" style="padding:11px 14px;border-bottom:1px solid var(--line)">
+              <span style="width:88px;color:var(--down);font-size:12.5px;font-weight:700">Défaite</span>
+              <span style="flex:1;font-size:13px"><b>conkz45</b> <span class="tiny muted">(1921) · Noirs</span></span>
+              <span style="width:190px;font-size:12.5px" class="muted">Scandinave</span>
+              <span style="width:80px;font-size:12.5px" class="muted">Blitz</span>
+              <span style="width:84px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums">74,3 %</span>
+              <span style="width:86px;text-align:right;font-size:12px" class="muted">7 déc.</span>
+            </div>
+            <div class="row" style="padding:11px 14px;border-bottom:1px solid var(--line)">
+              <span style="width:88px;color:var(--up);font-size:12.5px;font-weight:700">Victoire</span>
+              <span style="flex:1;font-size:13px"><b>jimmysaco</b> <span class="tiny muted">(1500) · Blancs</span></span>
+              <span style="width:190px;font-size:12.5px" class="muted">Dame</span>
+              <span style="width:80px;font-size:12.5px" class="muted">Blitz</span>
+              <span style="width:84px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums">80,3 %</span>
+              <span style="width:86px;text-align:right;font-size:12px" class="muted">7 déc.</span>
+            </div>
+            <div class="row" style="padding:11px 14px;border-bottom:1px solid var(--line)">
+              <span style="width:88px;color:var(--up);font-size:12.5px;font-weight:700">Victoire</span>
+              <span style="flex:1;font-size:13px"><b>mansour12</b> <span class="tiny muted">(1398) · Blancs</span></span>
+              <span style="width:190px;font-size:12.5px" class="muted">Dame</span>
+              <span style="width:80px;font-size:12.5px" class="muted">Blitz</span>
+              <span style="width:84px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums">79,5 %</span>
+              <span style="width:86px;text-align:right;font-size:12px" class="muted">7 déc.</span>
+            </div>
+            <div class="row" style="padding:11px 14px;border-bottom:1px solid var(--line)">
+              <span style="width:88px;color:var(--up);font-size:12.5px;font-weight:700">Victoire</span>
+              <span style="flex:1;font-size:13px"><b>sayed-negm</b> <span class="tiny muted">(1507) · Blancs</span></span>
+              <span style="width:190px;font-size:12.5px" class="muted">Pirc</span>
+              <span style="width:80px;font-size:12.5px" class="muted">Blitz</span>
+              <span style="width:84px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums">79,8 %</span>
+              <span style="width:86px;text-align:right;font-size:12px" class="muted">7 déc.</span>
+            </div>
+            <div class="row" style="padding:11px 14px">
+              <span style="width:88px;color:var(--down);font-size:12.5px;font-weight:700">Défaite</span>
+              <span style="flex:1;font-size:13px"><b>mwo00</b> <span class="tiny muted">(1853) · Blancs</span></span>
+              <span style="width:190px;font-size:12.5px" class="muted">Indienne</span>
+              <span style="width:80px;font-size:12.5px" class="muted">Blitz</span>
+              <span style="width:84px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums">66 %</span>
+              <span style="width:86px;text-align:right;font-size:12px" class="muted">7 déc.</span>
+            </div>
+          </div>
+          <div class="row between">
+            <span class="tiny muted">25 sur 5 505 · page 1 sur 221</span>
+            <div class="row" style="gap:6px"><button class="btn sm ghost">←</button><button class="btn sm">2</button><button class="btn sm ghost">3</button><button class="btn sm ghost">→</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <ol class="notes">
+    <li><b>1</b> <span class="tag new">nouveau</span> Recherche immédiate par adversaire, ouverture ou date. Sur 5 505 parties, c'était le manque le plus coûteux.</li>
+    <li><b>2</b> <span class="tag fix">corrigé</span> Une ligne = un choix : résultat, adversaire, ouverture, cadence, précision. Le nom de l'ouverture n'est plus tronqué à 12 caractères.</li>
+    <li><b>3</b> <span class="tag fix">corrigé</span> 25 lignes par page puis « charger plus » (ou pagination en desktop). La page ne fait plus 20 écrans, et le retour depuis une partie restaure le scroll.</li>
+  </ol>
+
+  <div class="rule"></div>
+
+  <!-- ============================================================ REVUE -->
+  <h2>3. Revue de partie</h2>
+  <p class="muted" style="max-width:80ch">
+    Problème : la liste des coups est enterrée, les panneaux s'empilent en cartes,
+    le clavier s'arrête aux flèches. La refonte met les coups sous l'échiquier et
+    transforme les cartes en onglets.
+  </p>
+
+  <div class="wraprow">
+    <div>
+      <h3 style="margin-bottom:10px">Mobile · coups visibles, onglets</h3>
+      <div class="phone">
+        <div class="screen">
+          <div class="appbar">
+            <div class="brand"><span class="logo">♞</span>Cavalel</div>
+            <div class="row"><span>⚙</span><span>☀</span><span>⏻</span></div>
+          </div>
+          <div class="content" style="gap:10px">
+            <div class="row between">
+              <span class="linkish" style="color:var(--muted)">← Parties</span>
+              <div class="seg" style="width:172px"><span class="on">Moteur</span><span>Teste-toi</span></div>
+            </div>
+            <div class="card flat" style="padding:10px 12px">
+              <div class="row" style="gap:8px">
+                <span class="tiny" style="font-weight:700">conkz45</span><span class="tiny muted">1921</span>
+                <span class="tiny muted">vs</span>
+                <span class="tiny" style="font-weight:700">toi</span><span class="tiny muted">1423</span>
+                <span style="margin-left:auto" class="tiny" style="color:var(--down);font-weight:700">1–0</span>
+              </div>
+              <div class="row" style="margin-top:4px;gap:6px">
+                <span class="chip" style="height:20px;padding:0 7px;font-size:10.5px">74,3 %</span>
+                <span class="chip" style="height:20px;padding:0 7px;font-size:10.5px">ACPL 5,4</span>
+                <span class="chip" style="height:20px;padding:0 7px;font-size:10.5px">Blitz</span>
+              </div>
+            </div>
+            <div class="row" style="gap:8px;align-items:stretch">
+              <div class="board sm" id="b-review" style="flex:1;font-size:28px"></div>
+              <div class="evalbar" style="height:auto"><i></i></div>
+            </div>
+            <div class="row between">
+              <div class="row" style="gap:6px"><span class="kbd">⏮</span><span class="kbd">◀</span></div>
+              <span class="small" style="font-variant-numeric:tabular-nums"><b>14… a5</b> <span class="muted">· −0,4</span></span>
+              <div class="row" style="gap:6px"><span class="kbd">▶</span><span class="kbd">⏭</span><span class="kbd">⇅</span></div>
+            </div>
+            <div class="card flat" style="padding:10px 12px">
+              <div class="row between" style="margin-bottom:6px"><span class="tiny" style="font-weight:700;color:var(--muted);letter-spacing:.05em;text-transform:uppercase">Coups</span><span class="tiny" style="color:var(--accent);font-weight:600">Tout voir</span></div>
+              <p class="small" style="font-variant-numeric:tabular-nums;line-height:1.9">
+                <span class="muted">12.</span> Cf3 <b style="color:var(--warn)">Nf6?!</b>
+                <span class="muted">13.</span> Bd3 <span class="muted">Bg4</span>
+                <span class="muted">14.</span> h3 <b style="background:rgba(111,168,220,.16);color:var(--accent);padding:1px 4px;border-radius:4px">a5</b>
+              </p>
+            </div>
+            <div class="card" style="padding:0;overflow:hidden">
+              <div class="tabs" style="margin:0;padding:0 8px">
+                <span class="on">Moments clés</span><span>Variantes</span><span>Teste-toi</span>
+              </div>
+              <div style="padding:12px 14px">
+                <div class="row between"><span class="small"><b>13… Nf6?!</b> <span class="tiny muted">· imprécision</span></span><span class="tiny" style="color:var(--warn)">−0,7</span></div>
+                <p class="tiny muted" style="margin-top:4px">Le cavalier va en f6 sans soutien. …e6 d'abord garde la structure.</p>
+              </div>
+            </div>
+          </div>
+          <div class="bottomnav">
+            <span><span class="navicon"></span>Aujourd'hui</span>
+            <span class="on"><span class="navicon"></span>Parties</span>
+            <span><span class="navicon"></span>Entraînement</span>
+            <span><span class="navicon"></span>Progression</span>
+            <span><span class="navicon"></span>Profil</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h3 style="margin-bottom:10px">Desktop · un panneau à onglets</h3>
+      <div class="desk">
+        <div class="side">
+          <div class="brand"><span class="logo">♞</span>Cavalel</div>
+          <div class="sidenav">
+            <a href="#">▦ Aujourd'hui</a>
+            <a class="on" href="#">☰ Parties</a>
+            <a href="#">◎ Entraînement</a>
+            <a href="#">▥ Progression</a>
+            <a href="#">○ Profil</a>
+          </div>
+          <div class="grow"></div>
+          <div class="sidenav"><a href="#">⚙ Réglages</a><a href="#">T thegentleman31</a></div>
+        </div>
+        <div class="dmain">
+          <div class="dbar">
+            <div>
+              <div class="tiny muted" style="font-weight:600">Blitz · 7 décembre · 1–0</div>
+              <div class="dtitle" style="font-size:19px">conkz45 (1921) <span class="muted" style="font-weight:400">vs</span> toi (1423)</div>
+            </div>
+            <div class="row" style="gap:8px">
+              <div class="seg" style="width:190px"><span class="on">Moteur</span><span>Teste-toi</span></div>
+              <button class="btn sm ghost">Partager</button>
+            </div>
+          </div>
+          <div class="split">
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div class="row" style="gap:10px;align-items:stretch;max-width:600px">
+                <div class="board lg" id="b-review2" style="flex:1"></div>
+                <div class="evalbar" style="height:auto"><i></i></div>
+              </div>
+              <div class="row between" style="max-width:600px">
+                <div class="row" style="gap:6px"><span class="kbd">⏮</span><span class="kbd">◀</span><span class="kbd">▶</span><span class="kbd">⏭</span></div>
+                <span class="small" style="font-variant-numeric:tabular-nums"><b>14… a5</b> <span class="muted">· −0,4</span></span>
+                <div class="row" style="gap:6px"><span class="kbd">F</span><span class="tiny muted">retourner</span><span class="kbd">?</span><span class="tiny muted">aide</span></div>
+              </div>
+              <div class="panel" style="max-width:600px">
+                <div class="row between"><b class="small">Évaluation de la partie</b><span class="tiny muted">100 derniers coups</span></div>
+                <svg viewBox="0 0 560 90" width="100%" height="82" preserveAspectRatio="none">
+                  <path d="M0 55 L40 52 L80 60 L120 44 L160 50 L200 34 L240 40 L280 28 L320 36 L360 22 L400 30 L440 18 L480 24 L520 16 L560 20"
+                    fill="none" stroke="#6fa8dc" stroke-width="2"/>
+                  <path d="M0 55 L40 52 L80 60 L120 44 L160 50 L200 34 L240 40 L280 28 L320 36 L360 22 L400 30 L440 18 L480 24 L520 16 L560 20 L560 90 L0 90 Z"
+                    fill="rgba(111,168,220,.10)"/>
+                  <line x1="380" y1="6" x2="380" y2="84" stroke="#e8ebee" stroke-opacity=".35" stroke-width="1"/>
+                </svg>
+              </div>
+            </div>
+            <div class="panel" style="min-height:520px">
+              <div class="tabs" style="margin:-6px -2px 0">
+                <span class="on">Coups</span><span>Moments clés</span><span>Variantes</span><span>Teste-toi</span>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:12.5px;font-variant-numeric:tabular-nums">
+                <span><span class="muted">1.</span> e4 <span class="muted">c5</span></span>
+                <span><span class="muted">2.</span> Nf3 <span class="muted">d6</span></span>
+                <span><span class="muted">3.</span> d4 <span class="muted">cxd4</span></span>
+                <span><span class="muted">4.</span> Nxd4 <span class="muted">Nf6</span></span>
+                <span><span class="muted">5.</span> Nc3 <span class="muted">a6</span></span>
+                <span><span class="muted">6.</span> Be3 <span class="muted">e5</span></span>
+                <span><span class="muted">7.</span> Nb3 <span class="muted">Be6</span></span>
+                <span><span class="muted">8.</span> f3 <span class="muted">Be7</span></span>
+                <span><span class="muted">9.</span> Qd2 <span class="muted">O-O</span></span>
+                <span><span class="muted">10.</span> O-O-O <span class="muted">Nbd7</span></span>
+                <span><span class="muted">11.</span> g4 <span class="muted">b5</span></span>
+                <span><span class="muted">12.</span> g5 <b style="color:var(--warn)">b4</b></span>
+                <span><span class="muted">13.</span> Ne2 <span class="muted">Ne8</span></span>
+                <span><span class="muted">14.</span> f4 <b style="background:rgba(111,168,220,.16);color:var(--accent);padding:1px 4px;border-radius:4px">a5</b></span>
+              </div>
+              <div class="divider"></div>
+              <div class="row between"><span class="tiny muted">Clique un coup pour y aller</span><span class="tiny muted">← → ↑ ↓</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <ol class="notes">
+    <li><b>1</b> <span class="tag fix">corrigé</span> La liste des coups est juste sous l'échiquier, visible sans scroll, avec le coup courant surligné et les coups fautifs colorés. La barre d'éval reste fine, à droite, sans écraser l'échiquier.</li>
+    <li><b>2</b> <span class="tag new">nouveau</span> Un seul bouton par direction, plus « début / fin » et retournement. Aide clavier affichée sur desktop (← → ↑ ↓, Espace, F).</li>
+    <li><b>3</b> <span class="tag fix">corrigé</span> Les cartes empilées deviennent des onglets : Coups, Moments clés, Variantes, Teste-toi. Un seul contenu à l'écran, plus de page de 11 cartes.</li>
+  </ol>
+
+  <div class="rule"></div>
+  <p class="small muted" style="margin-top:28px;max-width:90ch">
+    Maquettes statiques, hors production. Les positions sont illustratives.
+    L'étude des patterns Lichess et l'audit complet sont dans
+    <code>docs/ux-lichess-patterns.md</code> et <code>docs/ux-audit-cavalel.md</code>.
+  </p>
+</div>
+
+<script>
+  // Rendu d'échiquiers à partir de positions FEN simplifiées (illustratives).
+  const P = {
+    "8":"♜","7":"♞","6":"♝","5":"♛","4":"♚","3":"♟","2":"♟","1":"♟",
+    "r":"♜","n":"♞","b":"♝","q":"♛","k":"♚","p":"♟"
+  };
+  const U = { K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟" };
+
+  function render(id, rows, opts={}) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const last = opts.last || [];
+    const sel = opts.sel || [];
+    const hints = opts.hints || [];
+    el.innerHTML = "";
+    const grid = opts.flip ? rows.slice().reverse().map((r) => [...r].reverse().join("")) : rows;
+    grid.forEach((row, r) => {
+      [...row].forEach((ch, c) => {
+        const sq = document.createElement("div");
+        const origR = opts.flip ? 7 - r : r;
+        const origC = opts.flip ? 7 - c : c;
+        const light = (origR + origC) % 2 === 0;
+        const name = "abcdefgh"[origC] + (8 - origR);
+        let cls = "sq " + (light ? "l" : "d");
+        if (last.includes(name)) cls += " last";
+        if (sel.includes(name)) cls += " sel";
+        if (hints.includes(name)) cls += " hint";
+        sq.className = cls;
+        if (ch !== ".") {
+          const span = document.createElement("span");
+          span.className = /[A-Z]/.test(ch) ? "w" : "b";
+          span.textContent = U[ch] || "";
+          sq.appendChild(span);
+        }
+        el.appendChild(sq);
+      });
+    });
+  }
+
+  // Position d'entraînement : Noirs au trait, roi exposé.
+  const train = [
+    "r...k..r",
+    "ppp..ppp",
+    "..n..n..",
+    ".....b..",
+    "..B.P...",
+    "..N..N..",
+    "PPP..PPP",
+    "R...K..R",
+  ];
+  render("b-train-1", train, { hints: ["d5","e5"], flip: true });
+  render("b-train-3", train, { hints: ["d5","e5"], flip: true });
+  render("b-train-2", [
+    "r...k..r",
+    " pp.p.ppp".replace(/ /g,"."),
+    "..n..n..",
+    "p....b..",
+    "..B.P...",
+    "..N..N..",
+    "PPP..PPP",
+    "R...K..R",
+  ], { last: ["a5"], flip: true });
+
+  const review = [
+    "r...k..r",
+    "pp..bppp",
+    ".n.p.n..",
+    "p...p...",
+    "...BP...",
+    "..N.BP..",
+    "PPP.Q..P",
+    "R..K..NR",
+  ];
+  render("b-review", review, { last: ["a5"], flip: true });
+  render("b-review2", review, { last: ["a5"], flip: true });
+</script>
+</body>
+</html>
