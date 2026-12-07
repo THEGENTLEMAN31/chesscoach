@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, Card } from "../components/ui";
 import { MoonIcon, SunIcon } from "../components/icons";
+import { api, ApiError } from "../lib/api";
+import { useToast } from "../lib/toast";
 import { currentTheme, setTheme } from "../lib/theme";
 import type { Theme } from "../lib/theme";
 import { useSession } from "../lib/session";
@@ -68,6 +70,49 @@ export default function Settings() {
   const navigate = useNavigate();
   const [theme, setThemeState] = useState<Theme>(currentTheme());
   const [game, setGame] = useState<GameSettings>(loadSettings);
+  const { push } = useToast();
+  const [exportBusy, setExportBusy] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const exportData = async () => {
+    setExportBusy(true);
+    try {
+      const blob = await api.exportData();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cavalel-${user?.chesscom_username ?? "compte"}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      push("success", "Export téléchargé.");
+    } catch (err) {
+      push("error", err instanceof ApiError ? err.message : "Export impossible.");
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
+  const removeAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDeleteError(null);
+    setDeleteBusy(true);
+    try {
+      await api.deleteAccount(deletePassword, deleteConfirm);
+      await useSession.getState().logout();
+      push("success", "Compte supprimé.");
+      navigate("/", { replace: true });
+    } catch (err) {
+      setDeleteError(
+        err instanceof ApiError ? err.message : "Suppression impossible pour le moment.",
+      );
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   const patchGame = (p: Partial<GameSettings>) => {
     const next = { ...game, ...p };
@@ -134,6 +179,91 @@ export default function Settings() {
         <Button variant="ghost" onClick={() => void logout()} className="text-xs text-danger hover:bg-surface-3">
           Se déconnecter
         </Button>
+      </Card>
+
+      <SectionTitle>Données & confidentialité</SectionTitle>
+      <Card className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-sm text-ink">Exporter mes données</div>
+            <p className="mt-0.5 text-xs text-muted">
+              Toutes tes parties (PGN inclus), ton profil, tes objectifs et tes
+              digests, dans un fichier JSON.
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            onClick={() => void exportData()}
+            disabled={exportBusy}
+            className="text-xs"
+          >
+            {exportBusy ? "Préparation…" : "Télécharger"}
+          </Button>
+        </div>
+        <div className="border-t border-line pt-3">
+          <div className="text-sm text-danger">Supprimer mon compte</div>
+          <p className="mt-0.5 text-xs text-muted">
+            Définitif : compte, parties, analyses, exercices et objectifs sont
+            effacés. Aucun retour possible.
+          </p>
+          {!deleteOpen ? (
+            <Button
+              variant="ghost"
+              onClick={() => setDeleteOpen(true)}
+              className="mt-2 text-xs text-danger"
+            >
+              Supprimer mon compte
+            </Button>
+          ) : (
+            <form onSubmit={removeAccount} className="mt-3 flex flex-col gap-2">
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="text-muted">Mot de passe</span>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="text-muted">
+                  Recopie ton pseudo chess.com : <b>{user?.chesscom_username}</b>
+                </span>
+                <input
+                  type="text"
+                  required
+                  value={deleteConfirm}
+                  onChange={(e) => setDeleteConfirm(e.target.value)}
+                  className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+                />
+              </label>
+              {deleteError ? <p className="text-xs text-red-500">{deleteError}</p> : null}
+              <div className="flex gap-2">
+                <Button
+                  type="submit"
+                  disabled={deleteBusy}
+                  className="bg-danger text-white hover:opacity-90"
+                >
+                  {deleteBusy ? "Suppression…" : "Confirmer la suppression"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setDeleteOpen(false);
+                    setDeleteError(null);
+                    setDeletePassword("");
+                    setDeleteConfirm("");
+                  }}
+                >
+                  Annuler
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
       </Card>
 
       <SectionTitle>Affichage</SectionTitle>

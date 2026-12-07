@@ -100,9 +100,9 @@ export interface SyncStatus {
 }
 
 export interface DigestResp {
-  period: string;
-  facts: string | null;
-  narrative: string | string[] | null;
+  period: string | null;
+  facts: Record<string, unknown> | null;
+  narrative: string | null;
   created_at: string | null;
 }
 

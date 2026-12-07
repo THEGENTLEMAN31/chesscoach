@@ -65,6 +65,12 @@ export default function Login() {
           <Button type="submit" disabled={busy}>
             {busy ? "Connexion…" : "Se connecter"}
           </Button>
+          <Link
+            to="/forgot-password"
+            className="text-center text-xs text-muted hover:text-ink"
+          >
+            Mot de passe oublié ?
+          </Link>
         </form>
         <p className="mt-4 text-center text-sm text-muted">
           Pas encore de compte ?{" "}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronRightIcon, BoltIcon, RefreshIcon, ChartIcon, TargetIcon, ListIcon } from "../components/icons";
@@ -78,6 +78,23 @@ export default function Dashboard() {
     queryKey: ["elo-blitz"],
     queryFn: () => api.games({ time_class: "blitz", limit: "120" }),
   });
+
+  const digestQ = useQuery({ queryKey: ["digest"], queryFn: api.digestLatest });
+  const [digestBusy, setDigestBusy] = useState(false);
+  const digest = digestQ.data && digestQ.data.period ? digestQ.data : null;
+
+  const generateDigest = async () => {
+    setDigestBusy(true);
+    try {
+      await api.digestGenerate();
+      await digestQ.refetch();
+      push("success", "Digest de la semaine généré.");
+    } catch {
+      push("error", "Génération du digest impossible.");
+    } finally {
+      setDigestBusy(false);
+    }
+  };
 
   const running = syncQ.data?.running ?? false;
   const pending = syncQ.data?.pending_analysis ?? 0;
@@ -503,6 +520,42 @@ export default function Dashboard() {
               ) : (
                 <p className="mt-3 text-sm text-muted">
                   Aucune partie analysée. Lance une synchronisation.
+                </p>
+              )}
+            </Card>
+
+            {/* Digest hebdo (déterministe, LLM optionnel) */}
+            <Card className="order-7 sm:col-span-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-medium text-muted">
+                    Digest {digest?.period ? `· semaine du ${digest.period}` : "hebdomadaire"}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Le résumé de ta semaine : volume, forme, points à travailler.
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  onClick={() => void generateDigest()}
+                  disabled={digestBusy}
+                  className="px-3 py-1.5 text-xs"
+                >
+                  {digestBusy ? "Génération…" : digest ? "Régénérer" : "Générer"}
+                </Button>
+              </div>
+              {digestQ.isLoading ? (
+                <div className="flex justify-center py-6">
+                  <Spinner className="h-5 w-5 text-muted" />
+                </div>
+              ) : digest ? (
+                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted">
+                  {digest.narrative}
+                </p>
+              ) : (
+                <p className="mt-3 text-sm text-muted">
+                  Pas encore de digest. Génère le premier à partir de tes parties
+                  des 7 derniers jours.
                 </p>
               )}
             </Card>

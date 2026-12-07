@@ -8,6 +8,9 @@ import GameReview from "./pages/GameReview";
 import Games from "./pages/Games";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import NotFound from "./pages/NotFound";
 import Profile from "./pages/Profile";
 import Progression from "./pages/Progression";
 import Register from "./pages/Register";
@@ -54,6 +57,8 @@ export default function App() {
         <Route element={<Public />}>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
         </Route>
 
         <Route element={<RequireAuth />}>
@@ -70,7 +75,7 @@ export default function App() {
           </Route>
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </ToastProvider>
   );

@@ -74,6 +74,39 @@ export const api = {
       body: JSON.stringify({ email, password, chesscom_username: chesscomUsername }),
     }),
 
+  forgotPassword: (email: string) =>
+    request<void>("/api/auth/password/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (token: string, password: string) =>
+    request<void>("/api/auth/password/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    }),
+
+  /** Télécharge l'export JSON de toutes les données du compte. */
+  exportData: async (): Promise<Blob> => {
+    const res = await fetch("/api/auth/export", { credentials: "same-origin" });
+    if (!res.ok) {
+      let detail: unknown = res.statusText;
+      try {
+        detail = await res.json();
+      } catch {
+        /* corps non JSON */
+      }
+      throw new ApiError(res.status, detail);
+    }
+    return res.blob();
+  },
+
+  deleteAccount: (password: string, confirm: string) =>
+    request<void>("/api/auth/account", {
+      method: "DELETE",
+      body: JSON.stringify({ password, confirm }),
+    }),
+
   // --------------------------------------------------------------- games
   games: (params: Record<string, string> = {}) =>
     request<GamesPage>(`/api/games${qs(params)}`),
