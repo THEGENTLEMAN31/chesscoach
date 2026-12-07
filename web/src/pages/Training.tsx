@@ -557,7 +557,7 @@ export default function Training() {
                 {exercise.end_time ? ` · ${formatDate(exercise.end_time)}` : ""}
               </p>
 
-              {exercise.line && exercise.line.length > 0 ? (
+              {revealed && exercise.line && exercise.line.length > 0 ? (
                 <div className="mt-1">
                   <h2 className="text-sm font-semibold tracking-tight">
                     Suite de la partie
