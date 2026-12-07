@@ -9,3 +9,9 @@ dist/
 *.tsbuildinfo
 # généré par scripts/vendor-engine.mjs (inutile, on charge stockfish.js directement)
 web/public/engine/worker.wasm
+
+# artefacts locaux (staging, tests Playwright)
+data_staging/
+data_staging_cache/
+web/playwright-report/
+web/test-results/
