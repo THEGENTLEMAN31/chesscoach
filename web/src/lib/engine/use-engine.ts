@@ -18,11 +18,14 @@ function getShared(): EngineWorker {
 /**
  * Accès partagé au moteur WASM (1 worker dédié).
  * Le worker est créé à la première demande (lazy) et fermé quand plus personne ne l'utilise.
+ * `retry()` relance une initialisation propre (nouveau worker, nouveaux fichiers)
+ * sans recharger la page, utile après un échec de chargement.
  */
 export function useEngine(): {
   engine: EngineWorker | null;
   state: EngineState;
   error: Error | null;
+  retry: () => void;
 } {
   const [state, setState] = useState<EngineState>({
     ready: false,
@@ -30,6 +33,7 @@ export function useEngine(): {
     failed: false,
   });
   const [error, setError] = useState<Error | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const engineRef = useRef<EngineWorker | null>(null);
 
   useEffect(() => {
@@ -58,20 +62,27 @@ export function useEngine(): {
         shared = null;
       }
     };
-  }, []);
+  }, [attempt]);
 
   const getEngine = useCallback((): EngineWorker | null => engineRef.current, []);
 
-  return { engine: getEngine(), state, error };
+  const retry = useCallback(() => {
+    setError(null);
+    setState({ ready: false, loading: true, failed: false });
+    setAttempt((a) => a + 1);
+  }, []);
+
+  return { engine: getEngine(), state, error, retry };
 }
 
 /** Lance un calcul bestmove ponctuel (retourne la PV à la profondeur max atteinte). */
 export function useAnalyse() {
-  const { engine, state, error } = useEngine();
+  const { engine, state, error, retry } = useEngine();
   return {
     engine,
     state,
     error,
+    retry,
     analyse: useCallback(
       async (fen: string, opts: { movetime?: number; depth?: number } = { movetime: 700 }) => {
         if (!engine) return null;

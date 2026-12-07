@@ -89,9 +89,13 @@ VitePWA({
               url.pathname.startsWith("/engine/") &&
               url.pathname.endsWith(".wasm") &&
               request.method === "GET",
-            handler: "CacheFirst",
+            // NetworkFirst : un .wasm corrompu/mal mis en cache ne condamne plus
+            // le moteur (il est remplacé en ligne), tout en gardant le repli
+            // hors-ligne. Cache renommé v4 pour purge des anciennes entrées.
+            handler: "NetworkFirst",
             options: {
-              cacheName: "engine-wasm-v3",
+              cacheName: "engine-wasm-v4",
+              networkTimeoutSeconds: 15,
               expiration: { maxEntries: 3, maxAgeSeconds: 60 * 60 * 24 * 30 },
               cacheableResponse: { statuses: [0, 200] },
             },

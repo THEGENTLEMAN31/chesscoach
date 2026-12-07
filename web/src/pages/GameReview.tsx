@@ -65,7 +65,7 @@ export default function GameReview() {
     null,
   );
   const [settings] = useState<Settings>(loadSettings);
-  const { engine, state: engineState, error: engineError, analyse } = useAnalyse();
+  const { engine, state: engineState, error: engineError, retry: retryEngine, analyse } = useAnalyse();
   const [live, setLive] = useState<LiveEval | null>(null);
   // Dernière évaluation stable (perspective Blancs) : conservée pendant l'analyse
   // en exploration pour éviter tout état neutre ou valeur incohérente.
@@ -691,7 +691,7 @@ export default function GameReview() {
                       Causes possibles : WASM non chargé, mémoire insuffisante, navigateur incompatible.
                     </p>
                     <button
-                      onClick={() => window.location.reload()}
+                      onClick={retryEngine}
                       className="mt-1 w-max rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-3"
                     >
                       Réessayer

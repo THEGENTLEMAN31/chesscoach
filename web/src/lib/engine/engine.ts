@@ -71,16 +71,41 @@ export function toSide(cp: number | null, stm: "w" | "b", side: "w" | "b"): numb
   return toWhite(cp, stm) === null ? null : (side === "w" ? toWhite(cp, stm) : -(toWhite(cp, stm) as number));
 }
 
-// On charge `stockfish.js` DIRECTEMENT comme Worker (pas de wrapper). Ainsi son
-// wasm est dérivé de son propre nom (`stockfish.js` -> `stockfish.wasm`), fichier
-// qui a toujours été servi correctement. Le `?v=` buste tout cache d'ancienne
-// version, et le hash fournit explicitement le chemin du wasm.
-const ENGINE_VERSION = "18";
-const ENGINE_WORKER_URL = () => {
-  const origin = typeof location !== "undefined" ? location.origin : "";
+// Deux entrées worker, essayées dans l'ordre :
+//  1. `worker.js`, un wrapper qui force l'instanciation du wasm en ArrayBuffer
+//     (immunise contre un Content-Type perdu par un cache/CDN/proxy, car le
+//     chemin worker de Stockfish n'a aucun repli si `instantiateStreaming`
+//     échoue : il lève une erreur opaque et le moteur ne démarre jamais) ;
+//  2. `stockfish.js` en direct (voie historique, si le wrapper est absent).
+// `?v=` buste le cache navigateur/HTTP d'une ancienne version, le hash fournit
+// le chemin explicite du wasm.
+const ENGINE_VERSION = "18.1";
+const ENGINE_WORKER_URLS = (): string[] => {
+  if (typeof location === "undefined") return [];
+  const origin = location.origin;
   const wasm = `${origin}/engine/stockfish.wasm`;
-  return `${origin}/engine/stockfish.js?v=${ENGINE_VERSION}#${wasm}`;
+  return [
+    `${origin}/engine/worker.js?v=${ENGINE_VERSION}#${wasm}`,
+    `${origin}/engine/stockfish.js?v=${ENGINE_VERSION}#${wasm}`,
+  ];
 };
+
+// Stockfish 18 utilise WebAssembly SIMD. Sur un navigateur/WebView sans SIMD,
+// la compilation échoue et le worker renvoie une erreur opaque : on détecte le
+// cas en amont pour afficher un message actionnable.
+// Module minimal `(func (result v128) (v128.const i32x4 0 0 0 0))`.
+const SIMD_PROBE = new Uint8Array([
+  0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 22, 1, 20, 0, 253, 12, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11,
+]);
+
+function wasmSimdSupported(): boolean {
+  try {
+    return typeof WebAssembly === "object" && WebAssembly.validate(SIMD_PROBE);
+  } catch {
+    return false;
+  }
+}
 
 interface Job {
   fen: string;
@@ -97,7 +122,7 @@ const SEARCH_TIMEOUT_MS = 45_000;
 const BOOT_TIMEOUT_MS = 60_000;
 
 export class EngineWorker {
-  private worker: Worker;
+  private worker: Worker | null = null;
   private readyPromise: Promise<void>;
   private active: Job | null = null;
   private queue: Job[] = [];
@@ -106,32 +131,73 @@ export class EngineWorker {
 
   constructor(multiPv = 1, hashMb = 16) {
     this.bootMultiPv = multiPv;
-    this.worker = new Worker(ENGINE_WORKER_URL());
     this.readyPromise = this.boot(hashMb);
   }
 
-  private boot(hashMb: number): Promise<void> {
+  private async boot(hashMb: number): Promise<void> {
+    if (!wasmSimdSupported()) {
+      throw new Error(
+        "Ce navigateur ne supporte pas WebAssembly SIMD, requis par le moteur. Mets à jour Chrome et Android System WebView, puis réessaie.",
+      );
+    }
+    const urls = ENGINE_WORKER_URLS();
+    if (urls.length === 0) throw new Error("Contexte navigateur indisponible pour charger le moteur.");
+    const errors: string[] = [];
+    for (const url of urls) {
+      try {
+        await this.bootOne(url, hashMb);
+        return;
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+        try {
+          this.worker?.terminate();
+        } catch {
+          /* noop */
+        }
+        this.worker = null;
+      }
+    }
+    throw new Error(errors.join(" · "));
+  }
+
+  private bootOne(url: string, hashMb: number): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      const readyListener = (e: MessageEvent) => {
+      const worker = new Worker(url);
+      this.worker = worker;
+      let settled = false;
+      const cleanup = () => {
+        worker.removeEventListener("message", onMessage);
+        worker.removeEventListener("error", onError);
+        clearTimeout(timer);
+      };
+      const settle = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        fn();
+      };
+      const onMessage = (e: MessageEvent) => {
         const data = e.data;
         if (typeof data !== "string") return;
         if (data.startsWith("uciok")) {
-          this.worker.removeEventListener("message", readyListener);
-          this.worker.addEventListener("message", this.onMessage);
-          this.worker.postMessage(`setoption name MultiPV value ${this.bootMultiPv}`);
-          this.worker.postMessage(`setoption name Hash value ${hashMb}`);
-          resolve();
+          worker.addEventListener("message", this.onMessage);
+          worker.postMessage(`setoption name MultiPV value ${this.bootMultiPv}`);
+          worker.postMessage(`setoption name Hash value ${hashMb}`);
+          settle(resolve);
         }
       };
-      const fail = (reason?: unknown) => {
-        this.worker.removeEventListener("message", readyListener);
-        clearTimeout(timer);
-        reject(new Error(reason instanceof Error ? reason.message : "Initialisation du moteur échouée"));
+      const onError = (e: ErrorEvent) => {
+        const detail = e.message || "erreur inconnue";
+        const where = e.filename ? ` (${e.filename}:${e.lineno})` : "";
+        settle(() => reject(new Error(`Le moteur WASM n'a pas pu être chargé (worker: ${detail}${where})`)));
       };
-      const timer = setTimeout(() => fail(new Error("Délai d'initialisation du moteur dépassé (60s)")), BOOT_TIMEOUT_MS);
-      this.worker.addEventListener("message", readyListener);
-      this.worker.addEventListener("error", () => fail(new Error("Le moteur WASM n'a pas pu être chargé (erreur worker)")));
-      this.worker.postMessage("uci");
+      const timer = setTimeout(
+        () => settle(() => reject(new Error("Délai d'initialisation du moteur dépassé"))),
+        BOOT_TIMEOUT_MS,
+      );
+      worker.addEventListener("message", onMessage);
+      worker.addEventListener("error", onError);
+      worker.postMessage("uci");
     });
   }
 
@@ -177,17 +243,18 @@ export class EngineWorker {
 
   /** Exécute les jobs un par un : `position` puis `go` sont atomiques. */
   private pump(): void {
-    if (this.active || this.queue.length === 0) return;
+    const worker = this.worker;
+    if (!worker || this.active || this.queue.length === 0) return;
     const job = this.queue.shift() as Job;
     this.active = job;
-    this.worker.postMessage(`setoption name MultiPV value ${job.multiPv}`);
+    worker.postMessage(`setoption name MultiPV value ${job.multiPv}`);
     const pos = job.moves.length
       ? `position fen ${job.fen} moves ${job.moves.join(" ")}`
       : `position fen ${job.fen}`;
-    this.worker.postMessage(pos);
+    worker.postMessage(pos);
     this.timer = setTimeout(() => {
       if (this.active !== job) return;
-      this.worker.postMessage("stop");
+      this.worker?.postMessage("stop");
       this.active = null;
       if (this.timer) clearTimeout(this.timer);
       this.timer = null;
@@ -201,7 +268,7 @@ export class EngineWorker {
       job.go.movetime ? `movetime ${job.go.movetime}` : null,
       job.go.nodes ? `nodes ${job.go.nodes}` : null,
     ].filter(Boolean);
-    this.worker.postMessage(parts.join(" "));
+    worker.postMessage(parts.join(" "));
   }
 
   /** Lance une recherche UCI, sérialisée avec les autres. */
@@ -280,7 +347,7 @@ export class EngineWorker {
   }
 
   stop(): void {
-    this.worker.postMessage("stop");
+    this.worker?.postMessage("stop");
   }
 
   cancelAll(): void {
@@ -288,7 +355,7 @@ export class EngineWorker {
       clearTimeout(this.timer);
       this.timer = null;
     }
-    this.worker.postMessage("stop");
+    this.worker?.postMessage("stop");
     if (this.active) {
       this.active.reject(new Error("aborted"));
       this.active = null;
@@ -299,11 +366,20 @@ export class EngineWorker {
 
   async dispose(): Promise<void> {
     this.cancelAll();
+    const worker = this.worker;
+    if (!worker) return;
+    this.worker = null;
     try {
-      this.worker.postMessage("quit");
+      worker.postMessage("quit");
     } catch {
       /* noop */
     }
-    setTimeout(() => this.worker.terminate(), 50);
+    setTimeout(() => {
+      try {
+        worker.terminate();
+      } catch {
+        /* noop */
+      }
+    }, 50);
   }
 }

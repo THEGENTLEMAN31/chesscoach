@@ -36,7 +36,7 @@ export default function ImportPage() {
   const navigate = useNavigate();
   const { user } = useSession();
   const { push } = useToast();
-  const { state: engineState, engine } = useAnalyse();
+  const { state: engineState, engine, error: engineError, retry: retryEngine } = useAnalyse();
   const [mode, setMode] = useState<Mode>("");
   const [pgn, setPgn] = useState("");
   const [url, setUrl] = useState("");
@@ -265,9 +265,17 @@ export default function ImportPage() {
               {busy ? "Analyse en cours…" : engineState.loading ? "Chargement du moteur…" : "Importer et analyser"}
             </Button>
             {engineState.failed && (
-              <p className="mt-2 text-xs text-eval-down">
-                Moteur local indisponible — réessaie plus tard.
-              </p>
+              <div className="mt-2 flex flex-col gap-1 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs">
+                <p className="font-medium text-danger">Moteur local indisponible</p>
+                <p className="text-muted">{engineError?.message ?? "Erreur inconnue du moteur WASM"}</p>
+                <button
+                  type="button"
+                  onClick={retryEngine}
+                  className="mt-1 w-max rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-3"
+                >
+                  Réessayer
+                </button>
+              </div>
             )}
           </>
         )}
