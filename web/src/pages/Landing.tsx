@@ -95,9 +95,15 @@ export default function Landing() {
             <span className="text-base font-semibold tracking-tight">Cavalel</span>
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-muted md:flex">
-            <a href="#comment" className="transition-colors hover:text-ink">Comment ça marche</a>
-            <a href="#gratuit" className="transition-colors hover:text-ink">Gratuit</a>
-            <a href="#faq" className="transition-colors hover:text-ink">FAQ</a>
+            <a href="#comment" className="transition-colors hover:text-ink">
+              Comment ça marche
+            </a>
+            <a href="#gratuit" className="transition-colors hover:text-ink">
+              Gratuit
+            </a>
+            <a href="#faq" className="transition-colors hover:text-ink">
+              FAQ
+            </a>
           </nav>
           <div className="flex items-center gap-1.5 sm:gap-2">
             <Link
@@ -130,9 +136,9 @@ export default function Landing() {
                 Tes erreurs deviennent ton plan de progression.
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
-                Cavalel analyse tes parties chess.com, repère les erreurs qui se
-                répètent et les transforme en exercices. Tu sais enfin quoi
-                travailler, pourquoi, et si ça paie.
+                Cavalel analyse tes parties chess.com, repère les erreurs qui se répètent
+                et les transforme en exercices. Tu sais enfin quoi travailler, pourquoi,
+                et si ça paie.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Link
@@ -143,7 +149,7 @@ export default function Landing() {
                   <ChevronRightIcon className="h-4 w-4" />
                 </Link>
                 <Link
-                  to="/login"
+                  to="/demo"
                   className="inline-flex items-center justify-center rounded-lg border border-line-strong px-5 py-3 text-sm font-medium text-ink transition-colors hover:bg-surface-3"
                 >
                   Voir une analyse d'exemple
@@ -154,13 +160,16 @@ export default function Landing() {
               </p>
               <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
                 <li className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden /> Issu de tes parties
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden /> Issu
+                  de tes parties
                 </li>
                 <li className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden /> 5 min par session
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden /> 5
+                  min par session
                 </li>
                 <li className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden /> Analyse locale
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />{" "}
+                  Analyse locale
                 </li>
               </ul>
             </div>
@@ -186,7 +195,9 @@ export default function Landing() {
                     <EvalBar cp={-454} height={240} label="−4,5" />
                   </div>
                   <p className="mt-3 text-xs text-muted">
-                    Tu avais joué <b className="text-ink">Nf1</b> (gaffe, <b className="text-danger">−4,5 pions</b>). Le coup du moteur était <b className="text-accent">Rd4</b>.
+                    Tu avais joué <b className="text-ink">Nf1</b> (gaffe,{" "}
+                    <b className="text-danger">−4,5 pions</b>). Le coup du moteur était{" "}
+                    <b className="text-accent">Rd4</b>.
                   </p>
                 </div>
                 <div className="rounded-2xl border border-accent/30 bg-accent-soft p-4">
@@ -207,7 +218,9 @@ export default function Landing() {
                     <EvalBar cp={0} height={240} label="0.0" />
                   </div>
                   <p className="mt-3 text-xs text-muted">
-                    Position réelle de ta partie (blitz, 26e coup). Trouve le coup du moteur : <b className="text-ink">Rd4</b> plutôt que la gaffe <b className="text-danger">Nf1</b> (−4,5 pions).
+                    Position réelle de ta partie (blitz, 26e coup). Trouve le coup du
+                    moteur : <b className="text-ink">Rd4</b> plutôt que la gaffe{" "}
+                    <b className="text-danger">Nf1</b> (−4,5 pions).
                   </p>
                 </div>
               </div>
@@ -215,8 +228,8 @@ export default function Landing() {
           </div>
 
           <p className="mt-12 rounded-xl border border-line bg-surface-2 px-4 py-3 text-center text-xs text-muted">
-            Stockfish · analyse sur ton appareil · tes parties restent chez toi · 0 €.
-            Pas de faux témoignages, que des faits vérifiables.
+            Stockfish · analyse sur ton appareil · tes parties restent chez toi · 0 €. Pas
+            de faux témoignages, que des faits vérifiables.
           </p>
         </section>
 
@@ -243,10 +256,15 @@ export default function Landing() {
 
         {/* Bénéfices */}
         <section id="gratuit" className="mx-auto max-w-6xl px-4 py-16">
-          <h2 className="text-2xl font-semibold tracking-tight">Ce qui change vraiment</h2>
+          <h2 className="text-2xl font-semibold tracking-tight">
+            Ce qui change vraiment
+          </h2>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             {BENEFITS.map((b) => (
-              <div key={b.title} className="rounded-2xl border border-line bg-surface-2 p-5">
+              <div
+                key={b.title}
+                className="rounded-2xl border border-line bg-surface-2 p-5"
+              >
                 <h3 className="text-sm font-semibold text-ink">{b.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{b.text}</p>
               </div>
@@ -256,9 +274,9 @@ export default function Landing() {
             <h3 className="text-sm font-semibold">Gratuit, pour de vrai</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted">
               Toutes les fonctions importantes restent gratuites : analyse, revue,
-              exercices, profil, progression, objectifs Elo. Le moteur tourne chez
-              toi, donc le coût marginal est proche de zéro. Pas de paywall caché,
-              pas de publicité, pas de revente de données.
+              exercices, profil, progression, objectifs Elo. Le moteur tourne chez toi,
+              donc le coût marginal est proche de zéro. Pas de paywall caché, pas de
+              publicité, pas de revente de données.
             </p>
           </div>
         </section>
@@ -266,7 +284,9 @@ export default function Landing() {
         {/* FAQ */}
         <section id="faq" className="border-t border-line bg-surface-2/40">
           <div className="mx-auto max-w-3xl px-4 py-16">
-            <h2 className="text-2xl font-semibold tracking-tight">Questions fréquentes</h2>
+            <h2 className="text-2xl font-semibold tracking-tight">
+              Questions fréquentes
+            </h2>
             <div className="mt-6 flex flex-col gap-2">
               {FAQ.map((f) => (
                 <details

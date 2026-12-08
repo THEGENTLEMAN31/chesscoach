@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import { Spinner } from "./components/ui";
 import { useSession } from "./lib/session";
 import Dashboard from "./pages/Dashboard";
+import Demo from "./pages/Demo";
 import GameReview from "./pages/GameReview";
 import Games from "./pages/Games";
 import Landing from "./pages/Landing";
@@ -53,6 +54,7 @@ export default function App() {
     <ToastProvider>
       <Routes>
         <Route path="/" element={<Landing />} />
+        <Route path="/demo" element={<Demo />} />
 
         <Route element={<Public />}>
           <Route path="/login" element={<Login />} />
