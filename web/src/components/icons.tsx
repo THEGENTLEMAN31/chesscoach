@@ -141,3 +141,24 @@ export const LightbulbIcon = (p: P) => (
     <path d="M12 3a6 6 0 0 0-3.5 10.9c.7.6 1 1.4 1 2.1h5c0-.7.3-1.5 1-2.1A6 6 0 0 0 12 3Z" />
   </svg>
 );
+
+export const SkipBackIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M19 20 9 12l10-8v16Z" />
+    <path d="M5 19V5" />
+  </svg>
+);
+
+export const SkipForwardIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M5 4l10 8-10 8V4Z" />
+    <path d="M19 5v14" />
+  </svg>
+);
+
+export const FlipIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M21 8H3M5 6l-2 2 2 2" />
+    <path d="M3 16h18M19 14l2 2-2 2" />
+  </svg>
+);

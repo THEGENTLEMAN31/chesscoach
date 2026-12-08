@@ -7,7 +7,8 @@ import EvalCurve from "../components/EvalCurve";
 import EvalBar from "../components/EvalBar";
 import VariantsPanel from "../components/VariantsPanel";
 import MoveList from "../components/MoveList";
-import { Button, Card } from "../components/ui";
+import { KeyboardHelp } from "../components/KeyboardHelp";
+import { Button, Card, IconButton, Tabs } from "../components/ui";
 import { api } from "../lib/api";
 import {
   CLASS_COLOR,
@@ -22,7 +23,14 @@ import { loadSettings } from "../lib/game/settings";
 import { useAnalyse } from "../lib/engine/use-engine";
 import { useSession } from "../lib/session";
 import type { GameDetail, PlyOut } from "../lib/types";
-import { ChevronRightIcon } from "../components/icons";
+import {
+  ChevronRightIcon,
+  FlipIcon,
+  HelpIcon,
+  SkipBackIcon,
+  SkipForwardIcon,
+} from "../components/icons";
+import { useHotkeys } from "../lib/hotkeys";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -65,7 +73,13 @@ export default function GameReview() {
     null,
   );
   const [settings] = useState<Settings>(loadSettings);
-  const { engine, state: engineState, error: engineError, retry: retryEngine, analyse } = useAnalyse();
+  const {
+    engine,
+    state: engineState,
+    error: engineError,
+    retry: retryEngine,
+    analyse,
+  } = useAnalyse();
   const [live, setLive] = useState<LiveEval | null>(null);
   // Dernière évaluation stable (perspective Blancs) : conservée pendant l'analyse
   // en exploration pour éviter tout état neutre ou valeur incohérente.
@@ -77,11 +91,9 @@ export default function GameReview() {
   const [localBest, setLocalBest] = useState<Record<number, string>>({});
   const liveCache = useRef(new Map<string, LiveEval>());
   const localBestCache = useRef(new Map<number, string>());
-  const [panelsOpen, setPanelsOpen] = useState<Record<string, boolean>>({
-    variants: true,
-    taxonomy: false,
-    movelist: true,
-  });
+  const [tab, setTab] = useState("moments");
+  const [flipped, setFlipped] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const isLocal = !/^\d+$/.test(id ?? "");
 
@@ -98,6 +110,9 @@ export default function GameReview() {
     setPendingPromo(null);
     setQuizScore({ correct: 0, matched: 0, total: 0 });
     setAttempts({});
+    setTab("moments");
+    setFlipped(false);
+    setHelpOpen(false);
     const plyParam = Number(params.get("ply"));
     const apply = (g: GameDetail) => {
       setGame(g);
@@ -293,16 +308,43 @@ export default function GameReview() {
   const moveBack = () => {
     setSelected(selected - 1 >= -1 ? selected - 1 : -1);
   };
+  const moveToStart = () => setSelected(-1);
+  const moveToEnd = () => {
+    if (game) setSelected(game.plies.length - 1);
+  };
+  const toggleFlip = () => setFlipped((f) => !f);
 
-  useEffect(() => {
-    if (mode !== "engine") return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") moveForward();
-      if (e.key === "ArrowLeft") moveBack();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [mode, selected, game]);
+  useHotkeys(
+    {
+      "←": () => {
+        if (mode !== "engine") return;
+        moveBack();
+      },
+      "→": () => {
+        if (mode !== "engine") return;
+        moveForward();
+      },
+      "↑": () => {
+        if (mode !== "engine") return;
+        moveToStart();
+      },
+      "↓": () => {
+        if (mode !== "engine") return;
+        moveToEnd();
+      },
+      Home: () => {
+        if (mode !== "engine") return;
+        moveToStart();
+      },
+      End: () => {
+        if (mode !== "engine") return;
+        moveToEnd();
+      },
+      F: toggleFlip,
+      "?": () => setHelpOpen((o) => !o),
+    },
+    [mode, selected, game, flipped],
+  );
 
   const localBestSan = useMemo(() => {
     if (!quizPly || !localBest[quizPly.ply]) return null;
@@ -432,10 +474,7 @@ export default function GameReview() {
   const onSquareClick = (square: Square) => {
     if (pendingPromo) return;
     if (mode === "quiz" && (!settings.clickToMove || !quizPly)) return;
-    const fen =
-      mode === "quiz"
-        ? (quizPly?.fen_before ?? null)
-        : (boardFen ?? baseFen);
+    const fen = mode === "quiz" ? (quizPly?.fen_before ?? null) : (boardFen ?? baseFen);
     if (!fen) return;
     const stm = fen.split(" ")[1] === "b" ? "b" : "w";
     const piece = pieceAt(fen, square);
@@ -521,6 +560,20 @@ export default function GameReview() {
       Parties
     </button>
   );
+
+  const engineEvalBar = (() => {
+    if (boardFen === null) {
+      const e = ply?.eval_after;
+      if (!e) return null;
+      return <EvalBar cp={e.cp} label={evalLabel(e.cp, e.mate)} />;
+    }
+    if (live?.key === liveKey) {
+      const cpWhite = live.cp != null ? (plyColor === "w" ? live.cp : -live.cp) : null;
+      return <EvalBar cp={cpWhite} label={evalLabel(cpWhite, null)} />;
+    }
+    if (!heldEval) return <EvalBar cp={null} label="…" />;
+    return <EvalBar cp={heldEval.cp} label={heldEval.label} />;
+  })();
 
   return (
     <div className="flex flex-col gap-4">
@@ -619,214 +672,244 @@ export default function GameReview() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="flex flex-col gap-4">
-          <Card className="lg:sticky lg:top-20 w-full">
-            <div className="flex items-stretch justify-center gap-3">
-              <div className="min-w-0 flex-1">
-                <Board
-                  fen={position}
-                  orientation={game.player_color === "b" ? "black" : "white"}
-                  draggable={mode === "engine" || !pendingPromo}
-                  onPieceDrop={onDrop}
-                  onSquareClick={onSquareClick}
-                  arrows={arrows}
-                  squareStyles={squareStyles}
-                  selected={clickSquare}
-                  pendingPromo={pendingPromo}
-                  onPromo={(p) => {
-                    if (!pendingPromo) return;
-                    const { from, to } = pendingPromo;
-                    setPendingPromo(null);
-                    playGuess(from, to, p);
-                  }}
-                />
+          {/* ---------------- colonne principale : plateau + coups ---------------- */}
+          <div className="flex min-w-0 flex-col gap-4">
+            <Card className="w-full">
+              <div className="flex items-stretch justify-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <Board
+                    fen={position}
+                    orientation={
+                      flipped
+                        ? game.player_color === "b"
+                          ? "white"
+                          : "black"
+                        : game.player_color === "b"
+                          ? "black"
+                          : "white"
+                    }
+                    draggable={mode === "engine" || !pendingPromo}
+                    onPieceDrop={onDrop}
+                    onSquareClick={onSquareClick}
+                    arrows={arrows}
+                    squareStyles={squareStyles}
+                    selected={clickSquare}
+                    pendingPromo={pendingPromo}
+                    onPromo={(p) => {
+                      if (!pendingPromo) return;
+                      const { from, to } = pendingPromo;
+                      setPendingPromo(null);
+                      playGuess(from, to, p);
+                    }}
+                  />
+                </div>
+                {mode === "engine" && (
+                  <div className="flex shrink-0 self-stretch">{engineEvalBar}</div>
+                )}
               </div>
-{mode === "engine" && (
-                <div className="shrink-0 self-stretch flex">
-                  {(() => {
-                    // Deux sources de vérité :
-                    // - navigation : éval stockée (perspective Blancs), instantanée.
-                    // - exploration : live WASM (perspective du trait -> converti Blancs).
-                    // Pendant l'analyse d'une position explorée, on conserve la dernière
-                    // éval stable (heldEval) au lieu d'un état neutre ou d'une valeur fausse.
-                    if (boardFen === null) {
-                      const e = ply?.eval_after;
-                      if (!e) return null;
-                      return <EvalBar cp={e.cp} label={evalLabel(e.cp, e.mate)} />;
-                    }
-                    if (live?.key === liveKey) {
-                      const cpWhite = live.cp != null
-                        ? (plyColor === "w" ? live.cp : -live.cp)
-                        : null;
-                      return <EvalBar cp={cpWhite} label={evalLabel(cpWhite, null)} />;
-                    }
-                    if (!heldEval) return <EvalBar cp={null} label="…" />;
-                    return <EvalBar cp={heldEval.cp} label={heldEval.label} />;
-                  })()}
+
+              {boardFen && mode === "engine" && (
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <p className="text-xs text-muted">
+                    Exploration libre : déplace les pièces pour essayer des coups.
+                  </p>
+                  <button
+                    onClick={() => setBoardFen(null)}
+                    className="shrink-0 text-xs font-medium text-accent hover:underline"
+                  >
+                    Revenir à la partie
+                  </button>
                 </div>
               )}
-            </div>
-            {boardFen && mode === "engine" && (
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <p className="text-xs text-muted">
-                  Exploration libre : déplace les pièces pour essayer des coups.
-                </p>
-                <button
-                  onClick={() => setBoardFen(null)}
-                  className="shrink-0 text-xs font-medium text-accent hover:underline"
-                >
-                  Revenir à la partie
-                </button>
-              </div>
-            )}
-            {mode === "engine" && (
-              <div className="mt-3">
-                {engineState.failed ? (
-                  <div className="flex flex-col gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs">
-                    <p className="font-medium text-danger">Moteur local indisponible</p>
-                    <p className="text-muted">
-                      {engineError?.message ?? "Erreur inconnue du moteur WASM"}
-                    </p>
-                    <p className="text-[10px] text-muted">
-                      Causes possibles : WASM non chargé, mémoire insuffisante, navigateur incompatible.
-                    </p>
-                    <button
-                      onClick={retryEngine}
-                      className="mt-1 w-max rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-3"
-                    >
-                      Réessayer
-                    </button>
-                    <p className="text-[10px] text-muted">
-                      L'analyse de la partie reste disponible sans le moteur local.
-                    </p>
-                  </div>
+
+              {mode === "engine" && (
+                <div className="mt-2">
+                  {engineState.failed ? (
+                    <div className="flex flex-col gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs">
+                      <p className="font-medium text-danger">Moteur local indisponible</p>
+                      <p className="text-muted">
+                        {engineError?.message ?? "Erreur inconnue du moteur WASM"}
+                      </p>
+                      <p className="text-[10px] text-muted">
+                        Causes possibles : WASM non chargé, mémoire insuffisante,
+                        navigateur incompatible.
+                      </p>
+                      <button
+                        onClick={retryEngine}
+                        className="mt-1 w-max rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-3"
+                      >
+                        Réessayer
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
+              {/* Contrôles de navigation */}
+              <div className="mt-3 flex items-center justify-between gap-2">
+                {mode === "engine" ? (
+                  <>
+                    <div className="flex items-center gap-1.5">
+                      <IconButton
+                        label="Début de partie"
+                        onClick={moveToStart}
+                        disabled={selected < 0}
+                      >
+                        <SkipBackIcon className="h-4 w-4" />
+                      </IconButton>
+                      <IconButton
+                        label="Coup précédent"
+                        onClick={moveBack}
+                        disabled={selected < 0}
+                      >
+                        <ChevronRightIcon className="h-4 w-4 rotate-180" />
+                      </IconButton>
+                      <IconButton
+                        label="Coup suivant"
+                        onClick={moveForward}
+                        disabled={selected >= game.plies.length - 1}
+                      >
+                        <ChevronRightIcon className="h-4 w-4" />
+                      </IconButton>
+                      <IconButton
+                        label="Fin de partie"
+                        onClick={moveToEnd}
+                        disabled={selected >= game.plies.length - 1}
+                      >
+                        <SkipForwardIcon className="h-4 w-4" />
+                      </IconButton>
+                    </div>
+                    <span className="min-w-0 truncate text-sm text-muted">
+                      {ply ? (
+                        <>
+                          coup{" "}
+                          <b className="text-ink">
+                            {Math.floor((ply.ply + 1) / 2)}… {ply.san}
+                          </b>{" "}
+                          <span className="tabular-nums text-muted">
+                            (
+                            {evalLabel(
+                              ply.eval_after?.cp ?? null,
+                              ply.eval_after?.mate ?? null,
+                            )}
+                            )
+                          </span>
+                        </>
+                      ) : (
+                        "position initiale"
+                      )}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <IconButton label="Retourner l'échiquier (F)" onClick={toggleFlip}>
+                        <FlipIcon className="h-4 w-4" />
+                      </IconButton>
+                      <IconButton
+                        label="Aide clavier (?)"
+                        onClick={() => setHelpOpen((o) => !o)}
+                      >
+                        <HelpIcon className="h-4 w-4" />
+                      </IconButton>
+                    </div>
+                  </>
                 ) : (
                   <>
-                    <p className="mt-1 text-xs text-muted">
-                      Évaluation par le moteur local (WASM).
-                      {!ply?.best_move_san && live?.bestSan ? (
-                        <>
-                          {" "}
-                          Coup suggéré : <b className="text-ink">{live.bestSan}</b>
-                        </>
-                      ) : null}
-                    </p>
+                    <Button
+                      onClick={prevQuiz}
+                      disabled={quizPlies.length === 0}
+                      variant="secondary"
+                      size="sm"
+                    >
+                      ← Précédent
+                    </Button>
+                    <span className="text-sm text-muted">
+                      {quizPlies.length > 0
+                        ? `à ton tour (${quizIndex + 1}/${quizPlies.length})`
+                        : "aucun coup à rejouer"}
+                    </span>
+                    <Button
+                      onClick={nextQuiz}
+                      disabled={quizPlies.length === 0}
+                      size="sm"
+                    >
+                      Coup suivant
+                    </Button>
                   </>
                 )}
               </div>
-            )}
-            <div className="mt-3 flex items-center justify-between gap-2">
-              {mode === "engine" ? (
-                <>
-                  <button
-                    onClick={moveBack}
-                    disabled={selected < 0}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink transition-colors hover:bg-surface-3 disabled:opacity-40"
-                    aria-label="Coup précédent"
-                  >
-                    <ChevronRightIcon className="h-4 w-4 rotate-180" />
-                  </button>
-                  <span className="text-sm text-muted">
-                    {ply ? `coup ${ply.san} (${ply.ply + 1})` : "position initiale"}
-                  </span>
-                  <button
-                    onClick={moveForward}
-                    disabled={selected >= game.plies.length - 1}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink transition-colors hover:bg-surface-3 disabled:opacity-40"
-                    aria-label="Coup suivant"
-                  >
-                    <ChevronRightIcon className="h-4 w-4" />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Button
-                    onClick={nextQuiz}
-                    disabled={quizPlies.length === 0}
-                    className="px-3 py-1.5 text-xs"
-                  >
-                    Coup suivant
-                  </Button>
-                  <span className="text-sm text-muted">
-                    {quizPlies.length > 0
-                      ? `à ton tour (${quizIndex + 1}/${quizPlies.length})`
-                      : "aucun coup à rejouer"}
-                  </span>
-                </>
-              )}
-            </div>
-          </Card>
-          {mode === "engine" && (
-            <Card>
-              <h2 className="mb-2 text-sm font-semibold tracking-tight">Évaluation de la partie</h2>
-              <EvalCurve game={game} selectedPly={selected} onSelectPly={setSelected} />
             </Card>
-          )}
-          </div>
 
-<div className="flex flex-col gap-4">
-            {/* 3 moments clés - résumé actionnable */}
-            {mode === "engine" && game.plies.length > 0 && (
+            {mode === "engine" && (
               <Card>
-                <h2 className="text-sm font-semibold tracking-tight">3 moments clés</h2>
-                <p className="mt-1 text-xs text-muted">
-                  Les coups qui ont le plus changé la probabilité de gain.
-                </p>
-                <ul className="mt-2 flex flex-col gap-2">
-                  {game.plies
-                    .filter((p) => p.is_player && p.classification && ["blunder", "mistake"].includes(p.classification))
-                    .sort((a, b) => (b.winprob_loss ?? 0) - (a.winprob_loss ?? 0))
-                    .slice(0, 3)
-                    .map((p: PlyOut) => (
-                      <li key={p.ply} className="flex items-center gap-2 rounded-lg border border-line/50 bg-surface-2/50 px-2.5 py-2">
-                        <span
-                          className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold"
-                          style={{ backgroundColor: CLASS_COLOR[p.classification ?? ""] }}
-                        >
-                          {p.classification === "blunder" ? "‼" : p.classification === "mistake" ? "?" : "!"}
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium text-ink truncate">
-                            Coup {Math.floor((p.ply + 1) / 2)} · {p.san} ({CLASS_LABEL[p.classification ?? ""]})
-                          </p>
-                          <p className="text-[10px] text-muted">
-                            Perte : {p.winprob_loss ? `${p.winprob_loss} pts prob.` : "?"}
-                            {p.concept ? ` · ${CONCEPT_LABEL[p.concept]}` : ""}
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => setSelected(p.ply)}
-                          className="shrink-0 text-xs font-medium text-accent hover:underline"
-                        >
-                          Voir
-                        </button>
-                      </li>
-                    ))}
-                  {game.plies.filter((p) => p.is_player && p.classification && ["blunder", "mistake"].includes(p.classification)).length === 0 && (
-                    <li className="text-xs text-muted text-center py-2">
-                      Aucune erreur majeure détectée dans cette partie.
-                    </li>
-                  )}
-                </ul>
+                <h2 className="mb-2 text-sm font-semibold tracking-tight">
+                  Évaluation de la partie
+                </h2>
+                <EvalCurve game={game} selectedPly={selected} onSelectPly={setSelected} />
               </Card>
             )}
+
+            {mode === "engine" && (
+              <Card>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold tracking-tight">Coups</h2>
+                  <div className="flex items-center gap-2 text-[11px] text-muted">
+                    <span className="hidden sm:inline">← → ↑ ↓ naviguer</span>
+                  </div>
+                </div>
+                {ply?.best_move_san ? (
+                  <p className="mt-1 text-sm">
+                    Coup suggéré : <b className="text-ink">{ply.best_move_san}</b>
+                  </p>
+                ) : null}
+                {ply?.concept ? (
+                  <p className="text-sm">
+                    Concept :{" "}
+                    <b className="text-accent">
+                      {CONCEPT_LABEL[ply.concept] ?? ply.concept}
+                    </b>
+                  </p>
+                ) : null}
+                {ply?.time_taken !== null && ply?.time_taken !== undefined && (
+                  <p className="text-xs text-muted">
+                    Temps de réflexion : {formatClock(ply.time_taken)}
+                  </p>
+                )}
+                <div className="mt-2 max-h-[42vh] overflow-y-auto pr-1">
+                  <MoveList
+                    plies={game.plies}
+                    selectedPly={selected}
+                    onSelect={setSelected}
+                  />
+                </div>
+              </Card>
+            )}
+
+            {helpOpen ? <KeyboardHelp onClose={() => setHelpOpen(false)} /> : null}
+          </div>
+
+          {/* ---------------- panneau latéral : onglets ---------------- */}
+          <div className="flex flex-col gap-4">
             {mode === "engine" ? (
-              <>
-                <Card>
-                  <button
-                    onClick={() =>
-                      setPanelsOpen((p) => ({ ...p, variants: !p.variants }))
-                    }
-                    className="flex w-full items-center justify-between text-left"
-                    aria-expanded={panelsOpen.variants}
-                  >
-                    <h2 className="text-sm font-semibold tracking-tight">Variantes</h2>
-                    <ChevronRightIcon
-                      className={`h-4 w-4 text-muted transition-transform ${panelsOpen.variants ? "rotate-90" : ""}`}
-                    />
-                  </button>
-                  {panelsOpen.variants && (
-                    <div className="mt-2">
+              <Card className="p-0">
+                <div className="overflow-x-auto px-3 pt-2">
+                  <Tabs
+                    items={[
+                      { id: "moments", label: "Moments clés" },
+                      { id: "variantes", label: "Variantes" },
+                      { id: "taxonomie", label: "Analyse" },
+                    ]}
+                    active={tab}
+                    onChange={setTab}
+                  />
+                </div>
+                <div className="p-4">
+                  {tab === "moments" ? (
+                    <MomentsTab game={game} onSelect={setSelected} />
+                  ) : tab === "variantes" ? (
+                    <div>
+                      <p className="mb-2 text-xs text-muted">
+                        Explore des coups alternatifs : clique un coup pour l'essayer sur
+                        l'échiquier.
+                      </p>
                       <VariantsPanel
                         fen={position}
                         playerColor={game.player_color}
@@ -841,274 +924,335 @@ export default function GameReview() {
                         }}
                       />
                     </div>
-                  )}
-                </Card>
-                <Card>
-                  <button
-                    onClick={() =>
-                      setPanelsOpen((p) => ({ ...p, movelist: !p.movelist }))
-                    }
-                    className="flex w-full items-center justify-between text-left"
-                    aria-expanded={panelsOpen.movelist}
-                  >
-                    <h2 className="text-sm font-semibold tracking-tight">Coups</h2>
-                    <ChevronRightIcon
-                      className={`h-4 w-4 text-muted transition-transform ${panelsOpen.movelist ? "rotate-90" : ""}`}
-                    />
-                  </button>
-                  {panelsOpen.movelist && (
-                    <div className="mt-2">
-                      {ply?.best_move_san && (
-                        <p className="text-sm">
-                          Coup suggéré : <b className="text-ink">{ply.best_move_san}</b>
-                        </p>
-                      )}
-                      {ply?.concept && (
-                        <p className="text-sm">
-                          Concept :{" "}
-                          <b className="text-accent">
-                            {CONCEPT_LABEL[ply.concept] ?? ply.concept}
-                          </b>
-                        </p>
-                      )}
-                      {ply?.time_taken !== null && ply?.time_taken !== undefined && (
-                        <p className="text-xs text-muted">
-                          Temps de réflexion : {formatClock(ply.time_taken)}
-                        </p>
-                      )}
-                      <div className="max-h-[55vh] overflow-y-auto pr-1">
-                        <MoveList
-                          plies={game.plies}
-                          selectedPly={selected}
-                          onSelect={setSelected}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </Card>
-                {taxonomy.length > 0 && (
-                  <Card>
-                    <button
-                      onClick={() =>
-                        setPanelsOpen((p) => ({ ...p, taxonomy: !p.taxonomy }))
-                      }
-                      className="flex w-full items-center justify-between text-left"
-                      aria-expanded={panelsOpen.taxonomy}
-                    >
-                      <h2 className="text-sm font-semibold tracking-tight">
-                        Taxonomie détaillée
-                      </h2>
-                      <ChevronRightIcon
-                        className={`h-4 w-4 text-muted transition-transform ${panelsOpen.taxonomy ? "rotate-90" : ""}`}
-                      />
-                    </button>
-                    {panelsOpen.taxonomy && (
-                      <ul className="mt-2 flex flex-col gap-2">
-                        {taxonomy.map((t) => (
-                          <li
-                            key={t.cls}
-                            className="flex flex-col gap-1 rounded-lg border border-line/50 bg-surface-2/50 px-2.5 py-2"
-                          >
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span
-                                className="text-sm font-medium"
-                                style={{ color: CLASS_COLOR[t.cls] }}
-                              >
-                                {CLASS_LABEL[t.cls] ?? t.cls}
-                              </span>
-                              <span className="text-xs text-muted tabular-nums">
-                                {t.n} coup{t.n > 1 ? "s" : ""}
-                                {t.loss > 0
-                                  ? ` · −${t.loss.toFixed(1)} pts de proba`
-                                  : ""}
-                              </span>
-                            </div>
-                            {t.concepts.length > 0 ? (
-                              <div className="flex flex-wrap gap-1">
-                                {t.concepts.map((c) => (
-                                  <span
-                                    key={c.concept}
-                                    className="rounded-md border border-line bg-surface-3/60 px-1.5 py-0.5 text-[10px] text-muted"
-                                  >
-                                    {CONCEPT_LABEL[c.concept] ?? c.concept} ×{c.n}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="text-[11px] text-muted/70">
-                                Aucun concept attribué
-                              </span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </Card>
-                )}
-              </>
-            ) : (
-              <Card>
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold tracking-tight">Teste-toi</h2>
-                  {quizPlies.length > 0 && (
-                    <span className="text-xs text-muted tabular-nums">
-                      {quizIndex + 1} / {quizPlies.length}
-                    </span>
+                  ) : (
+                    <TaxonomyTab taxonomy={taxonomy} />
                   )}
                 </div>
-                {quizPlies.length > 1 && (
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {quizPlies.map((_, i) => {
-                      const solved = (attempts[i] ?? []).some((a) => a.correct);
-                      const attempted = (attempts[i] ?? []).length > 0;
-                      return (
-                        <button
-                          key={i}
-                          onClick={() => {
-                            setQuizIndex(i);
-                            resetQuizState();
-                          }}
-                          className={`h-2 w-2 rounded-full transition-colors ${
-                            i === quizIndex
-                              ? "scale-125 bg-accent"
-                              : solved
-                                ? "bg-eval-up"
-                                : attempted
-                                  ? "bg-eval-down"
-                                  : "bg-surface-3 hover:bg-muted"
-                          }`}
-                          aria-label={`Exercice ${i + 1}`}
-                        />
-                      );
-                    })}
-                  </div>
-                )}
-                {quizPlies.length === 0 ? (
-                  <p className="mt-1 text-sm text-muted">
-                    Aucun coup à rejouer dans cette partie.
-                  </p>
-                ) : (
-                  <>
-                    <p className="mt-1 text-sm text-muted">
-                      Rejoue ce coup toi-même avant de voir ce que tu as joué et ce que
-                      disait le moteur.
-                      {settings.clickToMove
-                        ? " Clique une pièce puis sa case d'arrivée."
-                        : " Déplace une pièce sur l'échiquier."}
-                    </p>
-                    {!revealed ? (
-                      <p className="mt-3 text-sm">
-                        {proposed ? (
-                          <>
-                            Ton coup : <b className="text-ink">{guessSan ?? proposed}</b>
-                          </>
-                        ) : (
-                          <span className="text-muted">
-                            En attente d'un coup sur l'échiquier…
-                          </span>
-                        )}
-                      </p>
-                    ) : (
-                      <div className="mt-3 flex flex-col gap-1.5 text-sm">
-                        <p
-                          className={
-                            quizAnswer
-                              ? "font-medium text-eval-up"
-                              : "font-medium text-eval-down"
-                          }
-                        >
-                          {quizAnswer
-                            ? "Bien vu : tu as trouvé le coup du moteur !"
-                            : "Pas tout à fait…"}
-                        </p>
-                        <p>
-                          Coup joué : <b className="text-ink">{quizPly?.san}</b>
-                        </p>
-                        <p>
-                          Coup du moteur :{" "}
-                          <b className="text-ink">
-                            {quizPly?.best_move_san ?? localBestSan ?? "—"}
-                          </b>
-                        </p>
-                        {quizPly?.concept && (
-                          <p className="text-xs text-accent">
-                            Concept : {CONCEPT_LABEL[quizPly.concept] ?? quizPly.concept}
-                          </p>
-                        )}
-                        {quizPly?.classification && (
-                          <p style={{ color: CLASS_COLOR[quizPly.classification] }}>
-                            Classement : {CLASS_LABEL[quizPly.classification]}
-                          </p>
-                        )}
-                        {quizPly &&
-                          quizPly.cp_loss !== null &&
-                          quizPly.cp_loss !== undefined && (
-                            <p className="text-xs text-muted">
-                              Perte :{" "}
-                              {settings.evalDisplay === "winprob" &&
-                              quizPly.winprob_loss !== null
-                                ? `${quizPly.winprob_loss} pts de probabilité`
-                                : `${(quizPly.cp_loss / 100).toFixed(1)} pions`}
-                            </p>
-                          )}
-                        {(attempts[quizIndex] ?? []).length > 1 && (
-                          <div className="mt-1 flex flex-wrap gap-1.5">
-                            {attempts[quizIndex].map((a, i) => (
-                              <span
-                                key={i}
-                                className={`rounded-md border px-2 py-0.5 text-[10px] ${
-                                  a.correct
-                                    ? "border-eval-up/30 bg-eval-up/10 text-eval-up"
-                                    : "border-eval-down/30 bg-eval-down/10 text-eval-down"
-                                }`}
-                              >
-                                Essai {i + 1} : {a.uci} {a.correct ? "✓" : "✗"}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                          <span>
-                            <b className="text-ink">{quizScore.correct}</b> coup du moteur
-                          </span>
-                          <span>
-                            <b className="text-ink">{quizScore.matched}</b> coup
-                            réellement joué
-                          </span>
-                          <span>
-                            sur <b className="text-ink">{quizScore.total}</b> essais
-                          </span>
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <Button
-                            onClick={prevQuiz}
-                            variant="ghost"
-                            className="px-3 py-1.5 text-xs"
-                          >
-                            ← Précédent
-                          </Button>
-                          <Button
-                            onClick={retryQuiz}
-                            variant="ghost"
-                            className="px-3 py-1.5 text-xs"
-                          >
-                            Réessayer
-                          </Button>
-                          <Button onClick={nextQuiz} className="px-3 py-1.5 text-xs">
-                            Coup suivant
-                            <ChevronRightIcon className="ml-1 h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
               </Card>
+            ) : (
+              <QuizTab
+                quizPlies={quizPlies}
+                quizIndex={quizIndex}
+                setQuizIndex={setQuizIndex}
+                quizPly={quizPly}
+                revealed={revealed}
+                proposed={proposed}
+                guessSan={guessSan}
+                quizAnswer={quizAnswer}
+                attempts={attempts}
+                quizScore={quizScore}
+                localBestSan={localBestSan}
+                settings={settings}
+                resetQuizState={resetQuizState}
+                nextQuiz={nextQuiz}
+                prevQuiz={prevQuiz}
+                retryQuiz={retryQuiz}
+              />
             )}
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+function MomentsTab({
+  game,
+  onSelect,
+}: {
+  game: GameDetail;
+  onSelect: (ply: number) => void;
+}) {
+  const moments = game.plies
+    .filter(
+      (p) =>
+        p.is_player &&
+        p.classification &&
+        ["blunder", "mistake"].includes(p.classification),
+    )
+    .sort((a, b) => (b.winprob_loss ?? 0) - (a.winprob_loss ?? 0))
+    .slice(0, 3);
+  return (
+    <div>
+      <h2 className="text-sm font-semibold tracking-tight">3 moments clés</h2>
+      <p className="mt-1 text-xs text-muted">
+        Les coups qui ont le plus changé la probabilité de gain.
+      </p>
+      {moments.length === 0 ? (
+        <p className="mt-2 text-center text-xs text-muted py-2">
+          Aucune erreur majeure détectée dans cette partie.
+        </p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-2">
+          {moments.map((p: PlyOut) => (
+            <li
+              key={p.ply}
+              className="flex items-center gap-2 rounded-lg border border-line/50 bg-surface-2/50 px-2.5 py-2"
+            >
+              <span
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold"
+                style={{ backgroundColor: CLASS_COLOR[p.classification ?? ""] }}
+              >
+                {p.classification === "blunder" ? "‼" : "?"}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-medium text-ink">
+                  Coup {Math.floor((p.ply + 1) / 2)} · {p.san} (
+                  {CLASS_LABEL[p.classification ?? ""]})
+                </p>
+                <p className="text-[10px] text-muted">
+                  Perte : {p.winprob_loss ? `${p.winprob_loss} pts prob.` : "?"}
+                  {p.concept ? ` · ${CONCEPT_LABEL[p.concept]}` : ""}
+                </p>
+              </div>
+              <button
+                onClick={() => onSelect(p.ply)}
+                className="shrink-0 text-xs font-medium text-accent hover:underline"
+              >
+                Voir
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function TaxonomyTab({
+  taxonomy,
+}: {
+  taxonomy: {
+    cls: string;
+    n: number;
+    loss: number;
+    concepts: { concept: string; n: number }[];
+  }[];
+}) {
+  if (taxonomy.length === 0) {
+    return (
+      <div>
+        <h2 className="text-sm font-semibold tracking-tight">Analyse</h2>
+        <p className="mt-2 text-sm text-muted">
+          Aucune classification disponible pour cette partie.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <h2 className="text-sm font-semibold tracking-tight">Analyse détaillée</h2>
+      <ul className="mt-2 flex flex-col gap-2">
+        {taxonomy.map((t) => (
+          <li
+            key={t.cls}
+            className="flex flex-col gap-1 rounded-lg border border-line/50 bg-surface-2/50 px-2.5 py-2"
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-sm font-medium" style={{ color: CLASS_COLOR[t.cls] }}>
+                {CLASS_LABEL[t.cls] ?? t.cls}
+              </span>
+              <span className="text-xs text-muted tabular-nums">
+                {t.n} coup{t.n > 1 ? "s" : ""}
+                {t.loss > 0 ? ` · −${t.loss.toFixed(1)} pts de proba` : ""}
+              </span>
+            </div>
+            {t.concepts.length > 0 ? (
+              <div className="flex flex-wrap gap-1">
+                {t.concepts.map((c) => (
+                  <span
+                    key={c.concept}
+                    className="rounded-md border border-line bg-surface-3/60 px-1.5 py-0.5 text-[10px] text-muted"
+                  >
+                    {CONCEPT_LABEL[c.concept] ?? c.concept} ×{c.n}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <span className="text-[11px] text-muted/70">Aucun concept attribué</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function QuizTab({
+  quizPlies,
+  quizIndex,
+  setQuizIndex,
+  quizPly,
+  revealed,
+  proposed,
+  guessSan,
+  quizAnswer,
+  attempts,
+  quizScore,
+  localBestSan,
+  settings,
+  resetQuizState,
+  nextQuiz,
+  prevQuiz,
+  retryQuiz,
+}: {
+  quizPlies: PlyOut[];
+  quizIndex: number;
+  setQuizIndex: (i: number) => void;
+  quizPly: PlyOut | null;
+  revealed: boolean;
+  proposed: string | null;
+  guessSan: string | null;
+  quizAnswer: boolean | null;
+  attempts: Record<number, { uci: string; correct: boolean }[]>;
+  quizScore: { correct: number; matched: number; total: number };
+  localBestSan: string | null;
+  settings: Settings;
+  resetQuizState: () => void;
+  nextQuiz: () => void;
+  prevQuiz: () => void;
+  retryQuiz: () => void;
+}) {
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold tracking-tight">Teste-toi</h2>
+        {quizPlies.length > 0 && (
+          <span className="text-xs text-muted tabular-nums">
+            {quizIndex + 1} / {quizPlies.length}
+          </span>
+        )}
+      </div>
+      {quizPlies.length > 1 && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {quizPlies.map((_, i) => {
+            const solved = (attempts[i] ?? []).some((a) => a.correct);
+            const attempted = (attempts[i] ?? []).length > 0;
+            return (
+              <button
+                key={i}
+                onClick={() => {
+                  setQuizIndex(i);
+                  resetQuizState();
+                }}
+                className={`h-2 w-2 rounded-full transition-colors ${
+                  i === quizIndex
+                    ? "scale-125 bg-accent"
+                    : solved
+                      ? "bg-eval-up"
+                      : attempted
+                        ? "bg-eval-down"
+                        : "bg-surface-3 hover:bg-muted"
+                }`}
+                aria-label={`Exercice ${i + 1}`}
+              />
+            );
+          })}
+        </div>
+      )}
+      {quizPlies.length === 0 ? (
+        <p className="mt-1 text-sm text-muted">Aucun coup à rejouer dans cette partie.</p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-muted">
+            Rejoue ce coup toi-même avant de voir ce que tu as joué et ce que disait le
+            moteur.
+            {settings.clickToMove
+              ? " Clique une pièce puis sa case d'arrivée."
+              : " Déplace une pièce sur l'échiquier."}
+          </p>
+          {!revealed ? (
+            <p className="mt-3 text-sm">
+              {proposed ? (
+                <>
+                  Ton coup : <b className="text-ink">{guessSan ?? proposed}</b>
+                </>
+              ) : (
+                <span className="text-muted">En attente d'un coup sur l'échiquier…</span>
+              )}
+            </p>
+          ) : (
+            <div className="mt-3 flex flex-col gap-1.5 text-sm">
+              <p
+                className={
+                  quizAnswer ? "font-medium text-eval-up" : "font-medium text-eval-down"
+                }
+              >
+                {quizAnswer
+                  ? "Bien vu : tu as trouvé le coup du moteur !"
+                  : "Pas tout à fait…"}
+              </p>
+              <p>
+                Coup joué : <b className="text-ink">{quizPly?.san}</b>
+              </p>
+              <p>
+                Coup du moteur :{" "}
+                <b className="text-ink">
+                  {quizPly?.best_move_san ?? localBestSan ?? "—"}
+                </b>
+              </p>
+              {quizPly?.concept && (
+                <p className="text-xs text-accent">
+                  Concept : {CONCEPT_LABEL[quizPly.concept] ?? quizPly.concept}
+                </p>
+              )}
+              {quizPly?.classification && (
+                <p style={{ color: CLASS_COLOR[quizPly.classification] }}>
+                  Classement : {CLASS_LABEL[quizPly.classification]}
+                </p>
+              )}
+              {quizPly && quizPly.cp_loss !== null && quizPly.cp_loss !== undefined && (
+                <p className="text-xs text-muted">
+                  Perte :{" "}
+                  {settings.evalDisplay === "winprob" && quizPly.winprob_loss !== null
+                    ? `${quizPly.winprob_loss} pts de probabilité`
+                    : `${(quizPly.cp_loss / 100).toFixed(1)} pions`}
+                </p>
+              )}
+              {(attempts[quizIndex] ?? []).length > 1 && (
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {attempts[quizIndex].map((a, i) => (
+                    <span
+                      key={i}
+                      className={`rounded-md border px-2 py-0.5 text-[10px] ${
+                        a.correct
+                          ? "border-eval-up/30 bg-eval-up/10 text-eval-up"
+                          : "border-eval-down/30 bg-eval-down/10 text-eval-down"
+                      }`}
+                    >
+                      Essai {i + 1} : {a.uci} {a.correct ? "✓" : "✗"}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                <span>
+                  <b className="text-ink">{quizScore.correct}</b> coup du moteur
+                </span>
+                <span>
+                  <b className="text-ink">{quizScore.matched}</b> coup réellement joué
+                </span>
+                <span>
+                  sur <b className="text-ink">{quizScore.total}</b> essais
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button onClick={prevQuiz} variant="ghost" size="sm">
+                  ← Précédent
+                </Button>
+                <Button onClick={retryQuiz} variant="ghost" size="sm">
+                  Réessayer
+                </Button>
+                <Button onClick={nextQuiz} size="sm">
+                  Coup suivant
+                  <ChevronRightIcon className="ml-1 h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
 

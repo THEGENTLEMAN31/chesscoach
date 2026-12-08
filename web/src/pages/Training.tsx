@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import type { Arrow } from "react-chessboard/dist/chessboard/types";
 import { Chess, type Square } from "chess.js";
 import { Board } from "../components/Board";
-import { Button, Card, Kbd } from "../components/ui";
+import { Button, Card } from "../components/ui";
+import { KeyboardHelp } from "../components/KeyboardHelp";
 import { api } from "../lib/api";
 import { CONCEPT_LABEL, CONCEPT_LIST, formatDate } from "../lib/constants";
 import {
@@ -20,7 +21,7 @@ import type { PlayerProfile } from "../lib/profile-types";
 import { useSession } from "../lib/session";
 import type { EtudeStats, Exercise } from "../lib/types";
 import { ChevronRightIcon, HelpIcon, LightbulbIcon } from "../components/icons";
-import { SHORTCUTS, useHotkeys } from "../lib/hotkeys";
+import { useHotkeys } from "../lib/hotkeys";
 
 type PendingPromo = { from: Square; to: Square } | null;
 
@@ -534,34 +535,7 @@ export default function Training() {
         </div>
       ) : null}
 
-      {helpOpen ? (
-        <Card className="border-accent/30">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold tracking-tight">Raccourcis clavier</h2>
-            <button
-              onClick={() => setHelpOpen(false)}
-              className="text-xs font-medium text-muted hover:text-ink"
-            >
-              Fermer
-            </button>
-          </div>
-          <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {SHORTCUTS.map((s) => (
-              <li
-                key={s.keys.join("+")}
-                className="flex items-center gap-2 text-sm text-muted"
-              >
-                <span className="flex gap-1">
-                  {s.keys.map((k) => (
-                    <Kbd key={k}>{k}</Kbd>
-                  ))}
-                </span>
-                {s.label}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
+      {helpOpen ? <KeyboardHelp onClose={() => setHelpOpen(false)} /> : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* ---------------- zone de jeu ---------------- */}
