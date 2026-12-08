@@ -91,7 +91,7 @@ export default function GameReview() {
   const [localBest, setLocalBest] = useState<Record<number, string>>({});
   const liveCache = useRef(new Map<string, LiveEval>());
   const localBestCache = useRef(new Map<number, string>());
-  const [tab, setTab] = useState("moments");
+  const [tab, setTab] = useState("coups");
   const [flipped, setFlipped] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
@@ -110,7 +110,7 @@ export default function GameReview() {
     setPendingPromo(null);
     setQuizScore({ correct: 0, matched: 0, total: 0 });
     setAttempts({});
-    setTab("moments");
+    setTab("coups");
     setFlipped(false);
     setHelpOpen(false);
     const plyParam = Number(params.get("ply"));
@@ -671,285 +671,275 @@ export default function GameReview() {
           </Button>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-          {/* ---------------- colonne principale : plateau + coups ---------------- */}
-          <div className="flex min-w-0 flex-col gap-4">
-            <Card className="w-full">
-              <div className="flex items-stretch justify-center gap-3">
-                <div className="min-w-0 flex-1">
-                  <Board
-                    fen={position}
-                    orientation={
-                      flipped
-                        ? game.player_color === "b"
-                          ? "white"
-                          : "black"
-                        : game.player_color === "b"
-                          ? "black"
-                          : "white"
-                    }
-                    draggable={mode === "engine" || !pendingPromo}
-                    onPieceDrop={onDrop}
-                    onSquareClick={onSquareClick}
-                    arrows={arrows}
-                    squareStyles={squareStyles}
-                    selected={clickSquare}
-                    pendingPromo={pendingPromo}
-                    onPromo={(p) => {
-                      if (!pendingPromo) return;
-                      const { from, to } = pendingPromo;
-                      setPendingPromo(null);
-                      playGuess(from, to, p);
-                    }}
-                  />
-                </div>
-                {mode === "engine" && (
-                  <div className="flex shrink-0 self-stretch">{engineEvalBar}</div>
-                )}
+        <div className="flex flex-col gap-4">
+          {/* Plateau + contrôles */}
+          <Card className="w-full">
+            <div className="mx-auto flex w-full max-w-[620px] items-stretch justify-center gap-3">
+              <div className="min-w-0 flex-1">
+                <Board
+                  fen={position}
+                  orientation={
+                    flipped
+                      ? game.player_color === "b"
+                        ? "white"
+                        : "black"
+                      : game.player_color === "b"
+                        ? "black"
+                        : "white"
+                  }
+                  draggable={mode === "engine" || !pendingPromo}
+                  onPieceDrop={onDrop}
+                  onSquareClick={onSquareClick}
+                  arrows={arrows}
+                  squareStyles={squareStyles}
+                  selected={clickSquare}
+                  pendingPromo={pendingPromo}
+                  onPromo={(p) => {
+                    if (!pendingPromo) return;
+                    const { from, to } = pendingPromo;
+                    setPendingPromo(null);
+                    playGuess(from, to, p);
+                  }}
+                />
               </div>
+              {mode === "engine" && (
+                <div className="flex shrink-0 self-stretch">{engineEvalBar}</div>
+              )}
+            </div>
 
-              {boardFen && mode === "engine" && (
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <p className="text-xs text-muted">
-                    Exploration libre : déplace les pièces pour essayer des coups.
+            {boardFen && mode === "engine" && (
+              <div className="mx-auto mt-2 flex w-full max-w-[620px] items-center justify-between gap-2">
+                <p className="text-xs text-muted">
+                  Exploration libre : déplace les pièces pour essayer des coups.
+                </p>
+                <button
+                  onClick={() => setBoardFen(null)}
+                  className="shrink-0 text-xs font-medium text-accent hover:underline"
+                >
+                  Revenir à la partie
+                </button>
+              </div>
+            )}
+
+            {mode === "engine" && engineState.failed && (
+              <div className="mx-auto mt-2 w-full max-w-[620px]">
+                <div className="flex flex-col gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs">
+                  <p className="font-medium text-danger">Moteur local indisponible</p>
+                  <p className="text-muted">
+                    {engineError?.message ?? "Erreur inconnue du moteur WASM"}
+                  </p>
+                  <p className="text-[10px] text-muted">
+                    Causes possibles : WASM non chargé, mémoire insuffisante, navigateur
+                    incompatible.
                   </p>
                   <button
-                    onClick={() => setBoardFen(null)}
-                    className="shrink-0 text-xs font-medium text-accent hover:underline"
+                    onClick={retryEngine}
+                    className="mt-1 w-max rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-3"
                   >
-                    Revenir à la partie
+                    Réessayer
                   </button>
                 </div>
-              )}
+              </div>
+            )}
 
-              {mode === "engine" && (
-                <div className="mt-2">
-                  {engineState.failed ? (
-                    <div className="flex flex-col gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs">
-                      <p className="font-medium text-danger">Moteur local indisponible</p>
-                      <p className="text-muted">
-                        {engineError?.message ?? "Erreur inconnue du moteur WASM"}
-                      </p>
-                      <p className="text-[10px] text-muted">
-                        Causes possibles : WASM non chargé, mémoire insuffisante,
-                        navigateur incompatible.
-                      </p>
-                      <button
-                        onClick={retryEngine}
-                        className="mt-1 w-max rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-3"
-                      >
-                        Réessayer
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
+            {/* Contrôles de navigation */}
+            <div className="mx-auto mt-3 flex w-full max-w-[620px] items-center justify-between gap-2">
+              {mode === "engine" ? (
+                <>
+                  <div className="flex items-center gap-1.5">
+                    <IconButton
+                      label="Début de partie"
+                      onClick={moveToStart}
+                      disabled={selected < 0}
+                    >
+                      <SkipBackIcon className="h-4 w-4" />
+                    </IconButton>
+                    <IconButton
+                      label="Coup précédent"
+                      onClick={moveBack}
+                      disabled={selected < 0}
+                    >
+                      <ChevronRightIcon className="h-4 w-4 rotate-180" />
+                    </IconButton>
+                    <IconButton
+                      label="Coup suivant"
+                      onClick={moveForward}
+                      disabled={selected >= game.plies.length - 1}
+                    >
+                      <ChevronRightIcon className="h-4 w-4" />
+                    </IconButton>
+                    <IconButton
+                      label="Fin de partie"
+                      onClick={moveToEnd}
+                      disabled={selected >= game.plies.length - 1}
+                    >
+                      <SkipForwardIcon className="h-4 w-4" />
+                    </IconButton>
+                  </div>
+                  <span className="min-w-0 truncate text-sm text-muted">
+                    {ply ? (
+                      <>
+                        coup{" "}
+                        <b className="text-ink">
+                          {Math.floor((ply.ply + 1) / 2)}… {ply.san}
+                        </b>{" "}
+                        <span className="tabular-nums text-muted">
+                          (
+                          {evalLabel(
+                            ply.eval_after?.cp ?? null,
+                            ply.eval_after?.mate ?? null,
+                          )}
+                          )
+                        </span>
+                      </>
+                    ) : (
+                      "position initiale"
+                    )}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <IconButton label="Retourner l'échiquier (F)" onClick={toggleFlip}>
+                      <FlipIcon className="h-4 w-4" />
+                    </IconButton>
+                    <IconButton
+                      label="Aide clavier (?)"
+                      onClick={() => setHelpOpen((o) => !o)}
+                    >
+                      <HelpIcon className="h-4 w-4" />
+                    </IconButton>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Button
+                    onClick={prevQuiz}
+                    disabled={quizPlies.length === 0}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    ← Précédent
+                  </Button>
+                  <span className="text-sm text-muted">
+                    {quizPlies.length > 0
+                      ? `à ton tour (${quizIndex + 1}/${quizPlies.length})`
+                      : "aucun coup à rejouer"}
+                  </span>
+                  <Button onClick={nextQuiz} disabled={quizPlies.length === 0} size="sm">
+                    Coup suivant
+                  </Button>
+                </>
               )}
+            </div>
+          </Card>
 
-              {/* Contrôles de navigation */}
-              <div className="mt-3 flex items-center justify-between gap-2">
-                {mode === "engine" ? (
-                  <>
-                    <div className="flex items-center gap-1.5">
-                      <IconButton
-                        label="Début de partie"
-                        onClick={moveToStart}
-                        disabled={selected < 0}
-                      >
-                        <SkipBackIcon className="h-4 w-4" />
-                      </IconButton>
-                      <IconButton
-                        label="Coup précédent"
-                        onClick={moveBack}
-                        disabled={selected < 0}
-                      >
-                        <ChevronRightIcon className="h-4 w-4 rotate-180" />
-                      </IconButton>
-                      <IconButton
-                        label="Coup suivant"
-                        onClick={moveForward}
-                        disabled={selected >= game.plies.length - 1}
-                      >
-                        <ChevronRightIcon className="h-4 w-4" />
-                      </IconButton>
-                      <IconButton
-                        label="Fin de partie"
-                        onClick={moveToEnd}
-                        disabled={selected >= game.plies.length - 1}
-                      >
-                        <SkipForwardIcon className="h-4 w-4" />
-                      </IconButton>
+          {/* Panneau à onglets : coups d'abord, puis moments, variantes, analyse */}
+          {mode === "engine" ? (
+            <Card className="p-0">
+              <div className="overflow-x-auto px-3 pt-2">
+                <Tabs
+                  items={[
+                    { id: "coups", label: "Coups" },
+                    { id: "moments", label: "Moments clés" },
+                    { id: "variantes", label: "Variantes" },
+                    { id: "taxonomie", label: "Analyse" },
+                  ]}
+                  active={tab}
+                  onChange={setTab}
+                />
+              </div>
+              <div className="p-4">
+                {tab === "coups" ? (
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-semibold tracking-tight">Coups</h2>
+                      <span className="hidden text-[11px] text-muted sm:inline">
+                        ← → ↑ ↓ naviguer · F retourner
+                      </span>
                     </div>
-                    <span className="min-w-0 truncate text-sm text-muted">
-                      {ply ? (
-                        <>
-                          coup{" "}
-                          <b className="text-ink">
-                            {Math.floor((ply.ply + 1) / 2)}… {ply.san}
-                          </b>{" "}
-                          <span className="tabular-nums text-muted">
-                            (
-                            {evalLabel(
-                              ply.eval_after?.cp ?? null,
-                              ply.eval_after?.mate ?? null,
-                            )}
-                            )
-                          </span>
-                        </>
-                      ) : (
-                        "position initiale"
-                      )}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <IconButton label="Retourner l'échiquier (F)" onClick={toggleFlip}>
-                        <FlipIcon className="h-4 w-4" />
-                      </IconButton>
-                      <IconButton
-                        label="Aide clavier (?)"
-                        onClick={() => setHelpOpen((o) => !o)}
-                      >
-                        <HelpIcon className="h-4 w-4" />
-                      </IconButton>
+                    {ply?.best_move_san ? (
+                      <p className="mt-1 text-sm">
+                        Coup suggéré : <b className="text-ink">{ply.best_move_san}</b>
+                      </p>
+                    ) : null}
+                    {ply?.concept ? (
+                      <p className="text-sm">
+                        Concept :{" "}
+                        <b className="text-accent">
+                          {CONCEPT_LABEL[ply.concept] ?? ply.concept}
+                        </b>
+                      </p>
+                    ) : null}
+                    {ply?.time_taken !== null && ply?.time_taken !== undefined && (
+                      <p className="text-xs text-muted">
+                        Temps de réflexion : {formatClock(ply.time_taken)}
+                      </p>
+                    )}
+                    <div className="mt-2 max-h-[42vh] overflow-y-auto pr-1">
+                      <MoveList
+                        plies={game.plies}
+                        selectedPly={selected}
+                        onSelect={setSelected}
+                      />
                     </div>
-                  </>
+                  </div>
+                ) : tab === "moments" ? (
+                  <MomentsTab game={game} onSelect={setSelected} />
+                ) : tab === "variantes" ? (
+                  <div>
+                    <p className="mb-2 text-xs text-muted">
+                      Explore des coups alternatifs : clique un coup pour l'essayer sur
+                      l'échiquier.
+                    </p>
+                    <VariantsPanel
+                      fen={position}
+                      playerColor={game.player_color}
+                      engine={engine}
+                      engineReady={engineState.ready}
+                      onPlay={(uci, _san, fen) => {
+                        void _san;
+                        setBoardFen(fen);
+                        setProposed(uci);
+                        setClickSquare(null);
+                        setPendingPromo(null);
+                      }}
+                    />
+                  </div>
                 ) : (
-                  <>
-                    <Button
-                      onClick={prevQuiz}
-                      disabled={quizPlies.length === 0}
-                      variant="secondary"
-                      size="sm"
-                    >
-                      ← Précédent
-                    </Button>
-                    <span className="text-sm text-muted">
-                      {quizPlies.length > 0
-                        ? `à ton tour (${quizIndex + 1}/${quizPlies.length})`
-                        : "aucun coup à rejouer"}
-                    </span>
-                    <Button
-                      onClick={nextQuiz}
-                      disabled={quizPlies.length === 0}
-                      size="sm"
-                    >
-                      Coup suivant
-                    </Button>
-                  </>
+                  <TaxonomyTab taxonomy={taxonomy} />
                 )}
               </div>
             </Card>
+          ) : (
+            <QuizTab
+              quizPlies={quizPlies}
+              quizIndex={quizIndex}
+              setQuizIndex={setQuizIndex}
+              quizPly={quizPly}
+              revealed={revealed}
+              proposed={proposed}
+              guessSan={guessSan}
+              quizAnswer={quizAnswer}
+              attempts={attempts}
+              quizScore={quizScore}
+              localBestSan={localBestSan}
+              settings={settings}
+              resetQuizState={resetQuizState}
+              nextQuiz={nextQuiz}
+              prevQuiz={prevQuiz}
+              retryQuiz={retryQuiz}
+            />
+          )}
 
-            {mode === "engine" && (
-              <Card>
-                <h2 className="mb-2 text-sm font-semibold tracking-tight">
-                  Évaluation de la partie
-                </h2>
-                <EvalCurve game={game} selectedPly={selected} onSelectPly={setSelected} />
-              </Card>
-            )}
+          {/* Courbe d'évaluation, après les coups */}
+          {mode === "engine" && (
+            <Card>
+              <h2 className="mb-2 text-sm font-semibold tracking-tight">
+                Évaluation de la partie
+              </h2>
+              <EvalCurve game={game} selectedPly={selected} onSelectPly={setSelected} />
+            </Card>
+          )}
 
-            {mode === "engine" && (
-              <Card>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold tracking-tight">Coups</h2>
-                  <div className="flex items-center gap-2 text-[11px] text-muted">
-                    <span className="hidden sm:inline">← → ↑ ↓ naviguer</span>
-                  </div>
-                </div>
-                {ply?.best_move_san ? (
-                  <p className="mt-1 text-sm">
-                    Coup suggéré : <b className="text-ink">{ply.best_move_san}</b>
-                  </p>
-                ) : null}
-                {ply?.concept ? (
-                  <p className="text-sm">
-                    Concept :{" "}
-                    <b className="text-accent">
-                      {CONCEPT_LABEL[ply.concept] ?? ply.concept}
-                    </b>
-                  </p>
-                ) : null}
-                {ply?.time_taken !== null && ply?.time_taken !== undefined && (
-                  <p className="text-xs text-muted">
-                    Temps de réflexion : {formatClock(ply.time_taken)}
-                  </p>
-                )}
-                <div className="mt-2 max-h-[42vh] overflow-y-auto pr-1">
-                  <MoveList
-                    plies={game.plies}
-                    selectedPly={selected}
-                    onSelect={setSelected}
-                  />
-                </div>
-              </Card>
-            )}
-
-            {helpOpen ? <KeyboardHelp onClose={() => setHelpOpen(false)} /> : null}
-          </div>
-
-          {/* ---------------- panneau latéral : onglets ---------------- */}
-          <div className="flex flex-col gap-4">
-            {mode === "engine" ? (
-              <Card className="p-0">
-                <div className="overflow-x-auto px-3 pt-2">
-                  <Tabs
-                    items={[
-                      { id: "moments", label: "Moments clés" },
-                      { id: "variantes", label: "Variantes" },
-                      { id: "taxonomie", label: "Analyse" },
-                    ]}
-                    active={tab}
-                    onChange={setTab}
-                  />
-                </div>
-                <div className="p-4">
-                  {tab === "moments" ? (
-                    <MomentsTab game={game} onSelect={setSelected} />
-                  ) : tab === "variantes" ? (
-                    <div>
-                      <p className="mb-2 text-xs text-muted">
-                        Explore des coups alternatifs : clique un coup pour l'essayer sur
-                        l'échiquier.
-                      </p>
-                      <VariantsPanel
-                        fen={position}
-                        playerColor={game.player_color}
-                        engine={engine}
-                        engineReady={engineState.ready}
-                        onPlay={(uci, _san, fen) => {
-                          void _san;
-                          setBoardFen(fen);
-                          setProposed(uci);
-                          setClickSquare(null);
-                          setPendingPromo(null);
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <TaxonomyTab taxonomy={taxonomy} />
-                  )}
-                </div>
-              </Card>
-            ) : (
-              <QuizTab
-                quizPlies={quizPlies}
-                quizIndex={quizIndex}
-                setQuizIndex={setQuizIndex}
-                quizPly={quizPly}
-                revealed={revealed}
-                proposed={proposed}
-                guessSan={guessSan}
-                quizAnswer={quizAnswer}
-                attempts={attempts}
-                quizScore={quizScore}
-                localBestSan={localBestSan}
-                settings={settings}
-                resetQuizState={resetQuizState}
-                nextQuiz={nextQuiz}
-                prevQuiz={prevQuiz}
-                retryQuiz={retryQuiz}
-              />
-            )}
-          </div>
+          {helpOpen ? <KeyboardHelp onClose={() => setHelpOpen(false)} /> : null}
         </div>
       )}
     </div>
