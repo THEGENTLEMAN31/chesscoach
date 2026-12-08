@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { Arrow, CustomSquareStyles } from "react-chessboard/dist/chessboard/types";
 import { Chess, type Square } from "chess.js";
@@ -8,6 +9,7 @@ import EvalBar from "../components/EvalBar";
 import VariantsPanel from "../components/VariantsPanel";
 import MoveList from "../components/MoveList";
 import { KeyboardHelp } from "../components/KeyboardHelp";
+import { MoveInput } from "../components/MoveInput";
 import { Button, Card, IconButton, Tabs } from "../components/ui";
 import { api } from "../lib/api";
 import {
@@ -926,6 +928,8 @@ export default function GameReview() {
               nextQuiz={nextQuiz}
               prevQuiz={prevQuiz}
               retryQuiz={retryQuiz}
+              onMove={playGuess}
+              fen={quizPly?.fen_before ?? START_FEN}
             />
           )}
 
@@ -1085,6 +1089,8 @@ function QuizTab({
   nextQuiz,
   prevQuiz,
   retryQuiz,
+  onMove,
+  fen,
 }: {
   quizPlies: PlyOut[];
   quizIndex: number;
@@ -1102,7 +1108,20 @@ function QuizTab({
   nextQuiz: () => void;
   prevQuiz: () => void;
   retryQuiz: () => void;
+  onMove: (from: Square, to: Square, promo?: Promo) => void;
+  fen: string;
 }) {
+  const moveInputRef = useRef<HTMLInputElement>(null);
+
+  useHotkeys(
+    {
+      m: () => {
+        if (!revealed) moveInputRef.current?.focus();
+      },
+    },
+    [revealed, quizIndex],
+  );
+
   return (
     <Card>
       <div className="flex items-center justify-between gap-2">
@@ -1152,15 +1171,25 @@ function QuizTab({
               : " Déplace une pièce sur l'échiquier."}
           </p>
           {!revealed ? (
-            <p className="mt-3 text-sm">
-              {proposed ? (
-                <>
-                  Ton coup : <b className="text-ink">{guessSan ?? proposed}</b>
-                </>
-              ) : (
-                <span className="text-muted">En attente d'un coup sur l'échiquier…</span>
-              )}
-            </p>
+            <div className="mt-3 flex flex-col gap-2">
+              <p className="text-sm">
+                {proposed ? (
+                  <>
+                    Ton coup : <b className="text-ink">{guessSan ?? proposed}</b>
+                  </>
+                ) : (
+                  <span className="text-muted">
+                    En attente d'un coup sur l'échiquier…
+                  </span>
+                )}
+              </p>
+              <MoveInput
+                fen={fen}
+                onMove={(f, t, promo) => onMove(f, t, promo as Promo)}
+                inputRef={moveInputRef}
+                placeholder="Ou tape le coup : e2e4, Nc3, O-O…"
+              />
+            </div>
           ) : (
             <div className="mt-3 flex flex-col gap-1.5 text-sm">
               <p

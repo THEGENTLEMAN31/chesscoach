@@ -74,4 +74,5 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: ["?"], label: "Aide clavier", section: "Général" },
   { keys: ["Espace"], label: "Indice (entraînement)", section: "Entraînement" },
   { keys: ["P"], label: "Passer (entraînement)", section: "Entraînement" },
+  { keys: ["m"], label: "Saisir un coup au clavier", section: "Plateau" },
 ];

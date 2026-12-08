@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Arrow } from "react-chessboard/dist/chessboard/types";
 import { Chess, type Square } from "chess.js";
 import { Board } from "../components/Board";
-import { Button, Card } from "../components/ui";
+import { Button, Card, Kbd } from "../components/ui";
+import { MoveInput } from "../components/MoveInput";
 import { KeyboardHelp } from "../components/KeyboardHelp";
 import { api } from "../lib/api";
 import { CONCEPT_LABEL, CONCEPT_LIST, formatDate } from "../lib/constants";
@@ -49,6 +50,7 @@ export default function Training() {
   const [settings] = useState<Settings>(loadSettings);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const moveInputRef = useRef<HTMLInputElement>(null);
 
   const resetRound = () => {
     setProposed(null);
@@ -346,6 +348,9 @@ export default function Training() {
       },
       P: () => {
         if (!revealed && exercise && !finished) passExercise();
+      },
+      m: () => {
+        if (!revealed && exercise && !finished) moveInputRef.current?.focus();
       },
     },
     [revealed, exercise, finished, idx, exercises.length],
@@ -651,26 +656,40 @@ export default function Training() {
               {/* Actions */}
               {!revealed ? (
                 <div
-                  className="flex flex-wrap items-center justify-between gap-2"
+                  className="flex flex-col gap-2"
                   style={{ width: "min(100%, 560px, 58vh)", margin: "0 auto" }}
                 >
-                  <Button variant="secondary" size="sm" onClick={hint}>
-                    <LightbulbIcon className="h-3.5 w-3.5" />
-                    Indice
-                  </Button>
-                  <div className="flex items-center gap-3">
-                    <button
-                      onClick={passExercise}
-                      className="text-xs font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
-                    >
-                      Passer
-                    </button>
-                    <button
-                      onClick={showSolution}
-                      className="text-xs font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
-                    >
-                      Voir la solution
-                    </button>
+                  <div className="flex items-center gap-2">
+                    <MoveInput
+                      fen={exercise.fen_before}
+                      onMove={(f, t, promo) => playMove(f, t, promo as Promo)}
+                      inputRef={moveInputRef}
+                      className="min-w-0 flex-1"
+                      placeholder="Tape un coup : e2e4, Nc3, O-O…"
+                    />
+                    <span className="hidden shrink-0 items-center gap-1 text-[10px] text-muted sm:flex">
+                      <Kbd>m</Kbd> focus
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <Button variant="secondary" size="sm" onClick={hint}>
+                      <LightbulbIcon className="h-3.5 w-3.5" />
+                      Indice
+                    </Button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={passExercise}
+                        className="text-xs font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
+                      >
+                        Passer
+                      </button>
+                      <button
+                        onClick={showSolution}
+                        className="text-xs font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
+                      >
+                        Voir la solution
+                      </button>
+                    </div>
                   </div>
                 </div>
               ) : (
