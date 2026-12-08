@@ -1,14 +1,19 @@
-import type { ReactNode, ButtonHTMLAttributes } from "react";
+import type { ReactNode, ButtonHTMLAttributes, CSSProperties } from "react";
 
 export function Card({
   children,
   className = "",
+  style,
 }: {
   children: ReactNode;
   className?: string;
+  style?: CSSProperties;
 }) {
   return (
-    <div className={`rounded-2xl border border-line bg-surface-2 p-4 ${className}`}>
+    <div
+      className={`rounded-2xl border border-line bg-surface-2 p-4 ${className}`}
+      style={style}
+    >
       {children}
     </div>
   );

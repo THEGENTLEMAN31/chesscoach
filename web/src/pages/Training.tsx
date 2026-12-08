@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { Arrow } from "react-chessboard/dist/chessboard/types";
 import { Chess, type Square } from "chess.js";
 import { Board } from "../components/Board";
-import { Button, Card } from "../components/ui";
+import { Button, Card, Kbd } from "../components/ui";
 import { api } from "../lib/api";
 import { CONCEPT_LABEL, CONCEPT_LIST, formatDate } from "../lib/constants";
 import {
@@ -19,9 +19,12 @@ import { loadSettings } from "../lib/game/settings";
 import type { PlayerProfile } from "../lib/profile-types";
 import { useSession } from "../lib/session";
 import type { EtudeStats, Exercise } from "../lib/types";
-import { ChevronRightIcon } from "../components/icons";
+import { ChevronRightIcon, HelpIcon, LightbulbIcon } from "../components/icons";
+import { SHORTCUTS, useHotkeys } from "../lib/hotkeys";
 
 type PendingPromo = { from: Square; to: Square } | null;
+
+const SESSION_SIZE = 10;
 
 export default function Training() {
   const { user } = useSession();
@@ -33,7 +36,9 @@ export default function Training() {
   const [idx, setIdx] = useState(0);
   const [proposed, setProposed] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const [score, setScore] = useState({ correct: 0, total: 0 });
+  const [hintShown, setHintShown] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [results, setResults] = useState<(boolean | null)[]>([]);
   const [etudes, setEtudes] = useState<EtudeStats | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [boardFen, setBoardFen] = useState<string | null>(null);
@@ -42,9 +47,20 @@ export default function Training() {
   const [opponentReply, setOpponentReply] = useState<string | null>(null);
   const [settings] = useState<Settings>(loadSettings);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  const resetRound = () => {
+    setProposed(null);
+    setRevealed(false);
+    setHintShown(false);
+    setBoardFen(null);
+    setSelected(null);
+    setPendingPromo(null);
+    setOpponentReply(null);
+  };
 
   const loadExercises = (c: string, tc?: string, grav?: string) => {
-    const params: Record<string, string> = { nombre: "6" };
+    const params: Record<string, string> = { nombre: String(SESSION_SIZE) };
     if (c) params.concept = c;
     if (tc) params.time_class = tc;
     if (grav && grav !== "all") params.classification = grav;
@@ -53,12 +69,9 @@ export default function Training() {
       .then((ex) => {
         setExercises(ex);
         setIdx(0);
-        setProposed(null);
-        setRevealed(false);
-        setBoardFen(null);
-        setSelected(null);
-        setPendingPromo(null);
-        setOpponentReply(null);
+        setResults(ex.map(() => null));
+        setFinished(false);
+        resetRound();
       })
       .catch((e) => setErr(String(e)));
   };
@@ -81,9 +94,13 @@ export default function Training() {
   useEffect(() => {
     if (concept === undefined) return;
     loadExercises(concept, timeClass, gravity);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [concept, timeClass, gravity]);
 
   const exercise = exercises[idx] ?? null;
+  const answered = results.filter((r) => r !== null).length;
+  const correct = results.filter((r) => r === true).length;
+  const failed = results.filter((r) => r === false).length;
 
   const guessSan = useMemo(() => {
     if (!proposed || !exercise) return null;
@@ -108,9 +125,7 @@ export default function Training() {
     if (revealed && proposed && exercise) {
       const from = proposed.slice(0, 2) as Square;
       const to = proposed.slice(2, 4) as Square;
-      const color = isCorrect
-        ? "rgba(63,181,98,0.2)"
-        : "rgba(217,82,79,0.2)";
+      const color = isCorrect ? "rgba(63,181,98,0.2)" : "rgba(217,82,79,0.2)";
       style[from] = { background: color };
       style[to] = { background: color };
     }
@@ -119,17 +134,25 @@ export default function Training() {
 
   const refMoveArrows = useMemo(() => {
     const arr: Arrow[] = [];
-    if (revealed && exercise) {
-      const refMove = opponentReply ?? bestMoveUci;
-      if (refMove) {
-        const from = refMove.slice(0, 2) as Square;
-        const to = refMove.slice(2, 4) as Square;
-        const color = opponentReply ? "var(--color-accent)" : "var(--color-success)";
-        arr.push([from as Arrow[0], to as Arrow[1], color]);
+    if (exercise) {
+      if (revealed) {
+        const refMove = opponentReply ?? bestMoveUci;
+        if (refMove) {
+          const from = refMove.slice(0, 2) as Square;
+          const to = refMove.slice(2, 4) as Square;
+          const color = opponentReply ? "var(--color-accent)" : "var(--color-success)";
+          arr.push([from as Arrow[0], to as Arrow[1], color]);
+        }
+      } else if (hintShown && bestMoveUci) {
+        arr.push([
+          bestMoveUci.slice(0, 2) as Arrow[0],
+          bestMoveUci.slice(2, 4) as Arrow[1],
+          "var(--color-accent)",
+        ]);
       }
     }
     return arr;
-  }, [revealed, opponentReply, bestMoveUci]);
+  }, [revealed, hintShown, opponentReply, bestMoveUci]);
 
   if (err) {
     return (
@@ -142,17 +165,8 @@ export default function Training() {
     );
   }
 
-  const playMove = (from: Square, to: Square, promo?: Promo) => {
-    if (revealed || !exercise) return;
-    const res = tryPlay(exercise.fen_before, from, to, promo);
-    if (!res) return;
-    setProposed(res.uci);
-    setBoardFen(res.fen);
-    const ok = res.uci === exercise.best_move_uci;
-    setScore((s) => ({ ...s, total: s.total + 1, correct: s.correct + (ok ? 1 : 0) }));
-    setRevealed(true);
-    setSelected(null);
-    setOpponentReply(null);
+  const recordAnswer = (ok: boolean, attempt: string | null) => {
+    if (!exercise) return;
     api
       .recordEtude({
         username: user?.chesscom_username ?? "",
@@ -164,7 +178,7 @@ export default function Training() {
         best_move_uci: exercise.best_move_uci,
         best_move_san: exercise.best_move_san,
         concept: exercise.concept ?? undefined,
-        attempt: res.uci,
+        attempt: attempt ?? undefined,
         correct: ok,
       })
       .then(() =>
@@ -174,17 +188,63 @@ export default function Training() {
           .catch(() => {}),
       )
       .catch(() => {});
-    if (exercise.ply !== null && exercise.ply !== undefined) {
+  };
+
+  const reveal = (ok: boolean, attempt: string | null) => {
+    setProposed(attempt);
+    setRevealed(true);
+    setHintShown(false);
+    setResults((prev) => {
+      const next = [...prev];
+      next[idx] = ok;
+      return next;
+    });
+    if (attempt) {
+      const res = exercise
+        ? tryPlay(
+            exercise.fen_before,
+            attempt.slice(0, 2) as Square,
+            attempt.slice(2, 4) as Square,
+            attempt.length >= 5 ? (attempt[4] as Promo) : undefined,
+          )
+        : null;
+      if (res) setBoardFen(res.fen);
+    }
+    recordAnswer(ok, attempt);
+    setSelected(null);
+    setOpponentReply(null);
+    if (attempt && exercise) {
       api
         .game(exercise.game_id)
         .then((g) => {
-          const next = g.plies.find((p) => p.ply === (exercise.ply as number) + 1);
-          if (next?.san) {
-            setOpponentReply(next.san);
-          }
+          const nextPly = g.plies.find((p) => p.ply === (exercise.ply as number) + 1);
+          if (nextPly?.san) setOpponentReply(nextPly.san);
         })
         .catch(() => {});
     }
+  };
+
+  const playMove = (from: Square, to: Square, promo?: Promo) => {
+    if (revealed || !exercise) return;
+    const res = tryPlay(exercise.fen_before, from, to, promo);
+    if (!res) return;
+    const ok = res.uci === exercise.best_move_uci;
+    reveal(ok, res.uci);
+  };
+
+  const passExercise = () => {
+    if (revealed || !exercise) return;
+    reveal(false, null);
+  };
+
+  const showSolution = () => {
+    if (revealed || !exercise) return;
+    reveal(false, null);
+  };
+
+  const hint = () => {
+    if (revealed || !exercise) return;
+    setHintShown(true);
   };
 
   const onSquareClick = (square: Square) => {
@@ -236,27 +296,59 @@ export default function Training() {
   };
 
   const next = () => {
-    setIdx((i) => (i + 1 >= exercises.length ? 0 : i + 1));
-    setProposed(null);
-    setRevealed(false);
-    setBoardFen(null);
-    setSelected(null);
-    setPendingPromo(null);
-    setOpponentReply(null);
+    if (idx + 1 >= exercises.length) {
+      setFinished(true);
+      return;
+    }
+    setIdx(idx + 1);
+    resetRound();
   };
 
-  const restart = () => setScore({ correct: 0, total: 0 });
+  const goTo = (i: number) => {
+    if (i < 0 || i >= exercises.length) return;
+    setIdx(i);
+    const wasAnswered = results[i] !== null;
+    if (wasAnswered) {
+      setRevealed(true);
+      setHintShown(false);
+    } else {
+      resetRound();
+    }
+  };
+
+  const retryFailed = () => {
+    const failedList = exercises.filter((_, i) => results[i] === false);
+    if (failedList.length === 0) return;
+    setExercises(failedList);
+    setResults(failedList.map(() => null));
+    setIdx(0);
+    setFinished(false);
+    resetRound();
+  };
+
+  const newSession = () => loadExercises(concept, timeClass, gravity);
 
   const conceptKeys = (profile?.concepts_missing || []).map((c) => c.key);
   const colorLabel = exercise?.color === "w" ? "les Blancs" : "les Noirs";
-
-  const arrows = refMoveArrows;
 
   const stmLabel = exercise
     ? sideToMove(exercise.fen_before) === "w"
       ? "Blancs"
       : "Noirs"
     : "";
+
+  useHotkeys(
+    {
+      "?": () => setHelpOpen((o) => !o),
+      Espace: () => {
+        if (!revealed && exercise && !finished) hint();
+      },
+      P: () => {
+        if (!revealed && exercise && !finished) passExercise();
+      },
+    },
+    [revealed, exercise, finished, idx, exercises.length],
+  );
 
   const activeFilterLabel = [
     concept ? (CONCEPT_LABEL[concept] ?? concept) : "",
@@ -271,7 +363,6 @@ export default function Training() {
   ]
     .filter(Boolean)
     .join(" · ");
-
 
   return (
     <div className="flex flex-col gap-4">
@@ -404,300 +495,437 @@ export default function Training() {
         </div>
       )}
 
-      <div className="flex items-center gap-3">
-        <span className="text-sm text-muted">
-          {score.total === 0 && exercises.length > 0
-            ? `${exercises.length} position${exercises.length > 1 ? "s" : ""} aujourd'hui`
-            : score.total === 0
-              ? "Aucune position pour l'instant"
-              : (
-                <>
-                  <b className="text-ink tabular-nums">{score.correct}</b> /{" "}
-                  <b className="text-ink tabular-nums">{score.total}</b> coups du moteur trouvés
-                </>
-              )}
-        </span>
-        {score.total > 0 && (
+      {/* Bande de session */}
+      {exercises.length > 0 && !finished ? (
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-muted tabular-nums">
+            {correct}/{answered} {answered > 1 ? "trouvés" : "trouvé"}
+          </span>
+          <div className="flex flex-1 gap-1.5">
+            {exercises.map((_, i) => {
+              const r = results[i];
+              const current = i === idx;
+              return (
+                <button
+                  key={i}
+                  onClick={() => goTo(i)}
+                  aria-label={`Exercice ${i + 1}${r === true ? " réussi" : r === false ? " raté" : ""}`}
+                  title={`Exercice ${i + 1}${r === true ? " · réussi" : r === false ? " · raté" : ""}`}
+                  className={`h-1.5 flex-1 rounded-full transition-colors ${
+                    current
+                      ? "bg-accent"
+                      : r === true
+                        ? "bg-eval-up"
+                        : r === false
+                          ? "bg-eval-down"
+                          : "bg-surface-3"
+                  }`}
+                />
+              );
+            })}
+          </div>
           <button
-            onClick={restart}
-            className="text-xs font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
+            onClick={() => setHelpOpen((o) => !o)}
+            aria-label="Aide clavier"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-3 hover:text-ink"
           >
-            Réinitialiser le score
+            <HelpIcon className="h-4 w-4" />
           </button>
-        )}
-      </div>
+        </div>
+      ) : null}
+
+      {helpOpen ? (
+        <Card className="border-accent/30">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold tracking-tight">Raccourcis clavier</h2>
+            <button
+              onClick={() => setHelpOpen(false)}
+              className="text-xs font-medium text-muted hover:text-ink"
+            >
+              Fermer
+            </button>
+          </div>
+          <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {SHORTCUTS.map((s) => (
+              <li
+                key={s.keys.join("+")}
+                className="flex items-center gap-2 text-sm text-muted"
+              >
+                <span className="flex gap-1">
+                  {s.keys.map((k) => (
+                    <Kbd key={k}>{k}</Kbd>
+                  ))}
+                </span>
+                {s.label}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <Card>
-          {exercise ? (
-            <div className="flex flex-col gap-3">
-              {revealed && (
-                <div
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium ${
-                    isCorrect
-                      ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                      : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                  }`}
-                >
-                  <span>
-                    {isCorrect ? "✅ Coup correct !" : `❌ Raté. Le meilleur coup était ${exercise.best_move_san}`}
-                  </span>
-                  {opponentReply && (
-                    <button
-                      onClick={() => {
-                        api.game(exercise.game_id).then((g) => {
-                          const n = g.plies.find((p) => p.ply === (exercise.ply as number) + 1);
-                          if (n?.fen_after) setBoardFen(n.fen_after);
-                        });
-                      }}
-                      className="text-xs font-semibold underline hover:opacity-80"
-                    >
-                      Voir la suite en partie ({opponentReply})
-                    </button>
-                  )}
-                </div>
-              )}
-              <Board
-                fen={boardFen ?? exercise.fen_before}
-                orientation={
-                  (exercise.color ?? sideToMove(exercise.fen_before)) === "b"
-                    ? "black"
-                    : "white"
-                }
-                draggable={!revealed}
-                onPieceDrop={onDrop}
-                onSquareClick={onSquareClick}
-                arrows={arrows}
-                selected={selected}
-                pendingPromo={pendingPromo}
-                squareStyles={userMoveStyle}
-                onPromo={(p) => {
-                  if (!pendingPromo) return;
-                  const { from, to } = pendingPromo;
-                  setPendingPromo(null);
-                  playMove(from, to, p);
-                }}
-              />
-            </div>
-          ) : (
-            <div className="flex flex-col gap-2 py-8 text-center">
-              <p className="text-sm text-muted">
-                Aucune bévue disponible pour ce concept.
-              </p>
-              <p className="mx-auto max-w-sm text-xs leading-relaxed text-muted/80">
-                Les exercices sont générés depuis{" "}
-                <b className="text-ink">tes parties analysées</b>. Analyse quelques
-                parties (synchronisation ou import) : elles apparaîtront ici
-                automatiquement, classées par concept.
-              </p>
-              <div className="flex justify-center gap-2">
-                <Link
-                  to="/dashboard"
-                  className="text-xs font-medium text-accent hover:underline"
-                >
-                  Synchroniser
-                </Link>
-                <span className="text-xs text-muted">·</span>
-                <Link
-                  to="/import"
-                  className="text-xs font-medium text-accent hover:underline"
-                >
-                  Importer une partie
-                </Link>
+        {/* ---------------- zone de jeu ---------------- */}
+        <div className="flex flex-col gap-3">
+          {finished && exercises.length > 0 ? (
+            <Card className="flex flex-col gap-4">
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight">Session terminée</h2>
+                <p className="mt-1 text-sm text-muted">
+                  {correct} sur {answered} coups du moteur trouvés
+                  {answered > 0 ? ` (${Math.round((correct / answered) * 100)}%)` : ""}.
+                </p>
               </div>
-            </div>
-          )}
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="text-sm text-muted">
-              {exercise
-                ? `Exercice ${idx + 1}/${exercises.length} · ${
-                    exercise.concept
-                      ? (CONCEPT_LABEL[exercise.concept] ?? exercise.concept)
-                      : "général"
-                  }`
-                : "—"}
-            </span>
-            <Button
-              onClick={next}
-              disabled={exercises.length === 0}
-              className="px-3 py-1.5 text-xs"
-            >
-              Suivant
-            </Button>
-          </div>
-        </Card>
-
-        <Card>
-          {!exercise ? (
-            <p className="text-sm text-muted">
-              Aucun exercice pour l'instant. Synchronise ou importe des parties pour
-              générer tes positions d'entraînement.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-3">
               <div className="flex flex-wrap gap-2">
-                <span className="rounded-md border border-line bg-surface-3/60 px-2.5 py-1 text-xs text-muted">
-                  Tu jouais {colorLabel}
-                </span>
-                {exercise.concept && (
-                  <span className="rounded-md border border-line bg-surface-3/60 px-2.5 py-1 text-xs text-accent">
-                    {CONCEPT_LABEL[exercise.concept] ?? exercise.concept}
-                  </span>
-                )}
-                {exercise.phase && (
-                  <span className="rounded-md border border-line bg-surface-3/60 px-2.5 py-1 text-xs text-muted">
-                    {exercise.phase}
-                  </span>
-                )}
+                {results.map((r, i) => (
+                  <span
+                    key={i}
+                    className={`h-2.5 w-2.5 rounded-full ${
+                      r === true
+                        ? "bg-eval-up"
+                        : r === false
+                          ? "bg-eval-down"
+                          : "bg-surface-3"
+                    }`}
+                    title={`Exercice ${i + 1}`}
+                  />
+                ))}
               </div>
-              <p className="text-xs text-muted">
-                Coup <b className="text-ink">{exercise.move_number}</b> · {exercise.white}{" "}
-                vs {exercise.black} · {exercise.result}
-                {exercise.opening_name ? ` · ${exercise.opening_name}` : ""}
-                {exercise.end_time ? ` · ${formatDate(exercise.end_time)}` : ""}
-              </p>
-
-              {revealed && exercise.line && exercise.line.length > 0 ? (
-                <div className="mt-1">
-                  <h2 className="text-sm font-semibold tracking-tight">
-                    Suite de la partie
-                  </h2>
-                  <ul className="mt-1.5 flex flex-col gap-1">
-                    {exercise.line.map((m, i) => (
-                      <li
-                        key={i}
-                        className="flex items-center justify-between gap-2 text-sm"
-                      >
-                        <span>
-                          <span className="text-muted">({i + 1})</span>{" "}
-                          <b className="text-ink">{m.san}</b>
-                        </span>
-                        <span className="text-xs text-muted">
-                          meilleur :{" "}
-                          <b className="text-accent">{m.best_move_san ?? "—"}</b>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-1 text-xs text-muted">
-                    Rejoue toute la séquence pour mieux la mémoriser.
-                  </p>
+              {failed > 0 ? (
+                <p className="text-sm text-muted">
+                  <b className="text-ink">{failed}</b> exercice{failed > 1 ? "s" : ""}{" "}
+                  manqué
+                  {failed > 1 ? "s" : ""} — rejoue-les pour les ancrer.
+                </p>
+              ) : (
+                <p className="text-sm text-muted">Aucune erreur. Impeccable.</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {failed > 0 ? (
+                  <Button onClick={retryFailed}>Refaire les {failed} ratés</Button>
+                ) : null}
+                <Button variant="secondary" onClick={newSession}>
+                  Nouvelle série
+                </Button>
+                <Link
+                  to="/progression"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
+                >
+                  Voir ma progression
+                  <ChevronRightIcon className="h-4 w-4" />
+                </Link>
+              </div>
+            </Card>
+          ) : exercise ? (
+            <>
+              <Card style={{ borderColor: "rgba(111,168,220,.28)" }}>
+                <div className="flex flex-wrap items-center gap-2">
+                  {exercise.concept ? (
+                    <span className="rounded-md border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent">
+                      {CONCEPT_LABEL[exercise.concept] ?? exercise.concept}
+                    </span>
+                  ) : null}
+                  {exercise.phase ? (
+                    <span className="rounded-md border border-line bg-surface-3/60 px-2.5 py-1 text-xs text-muted">
+                      {exercise.phase}
+                    </span>
+                  ) : null}
+                  {hintShown && !revealed ? (
+                    <span className="rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning">
+                      Indice utilisé
+                    </span>
+                  ) : null}
                 </div>
-              ) : null}
-
-              {!revealed ? (
-                <div>
-                  <h2 className="text-sm font-semibold tracking-tight">Trouve le coup</h2>
-                  <p className="text-sm text-muted">
-                    {exercise.concept
-                      ? CONCEPT_LABEL[exercise.concept] ?? exercise.concept
-                      : "Position clé"}
-                    · Aux {stmLabel}.{" "}
-                    {settings.clickToMove
-                      ? "Clique une pièce puis sa case d'arrivée."
-                      : "Déplace une pièce sur l'échiquier."}
+                {!revealed ? (
+                  <p className="mt-2 text-sm text-muted">
+                    Aux <b className="text-ink">{stmLabel}</b> de jouer. Trouve le
+                    meilleur coup.
                   </p>
+                ) : (
+                  <p className="mt-2 text-sm text-muted">
+                    Coup <b className="text-ink">{exercise.move_number}</b> ·{" "}
+                    {exercise.white} vs {exercise.black} · {exercise.result}
+                    {exercise.opening_name ? ` · ${exercise.opening_name}` : ""}
+                    {exercise.end_time ? ` · ${formatDate(exercise.end_time)}` : ""}
+                  </p>
+                )}
+              </Card>
+
+              <div className="mx-auto w-full" style={{ width: "min(100%, 560px, 58vh)" }}>
+                <Board
+                  fen={boardFen ?? exercise.fen_before}
+                  orientation={
+                    (exercise.color ?? sideToMove(exercise.fen_before)) === "b"
+                      ? "black"
+                      : "white"
+                  }
+                  draggable={!revealed}
+                  onPieceDrop={onDrop}
+                  onSquareClick={onSquareClick}
+                  arrows={refMoveArrows}
+                  selected={selected}
+                  pendingPromo={pendingPromo}
+                  squareStyles={userMoveStyle}
+                  onPromo={(p) => {
+                    if (!pendingPromo) return;
+                    const { from, to } = pendingPromo;
+                    setPendingPromo(null);
+                    playMove(from, to, p);
+                  }}
+                />
+              </div>
+
+              {/* Actions */}
+              {!revealed ? (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2"
+                  style={{ width: "min(100%, 560px, 58vh)", margin: "0 auto" }}
+                >
+                  <Button variant="secondary" size="sm" onClick={hint}>
+                    <LightbulbIcon className="h-3.5 w-3.5" />
+                    Indice
+                  </Button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={passExercise}
+                      className="text-xs font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
+                    >
+                      Passer
+                    </button>
+                    <button
+                      onClick={showSolution}
+                      className="text-xs font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
+                    >
+                      Voir la solution
+                    </button>
+                  </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-1.5 text-sm">
-                  <p
-                    className={
-                      isCorrect
-                        ? "font-medium text-eval-up"
-                        : "font-medium text-eval-down"
-                    }
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2"
+                  style={{ width: "min(100%, 560px, 58vh)", margin: "0 auto" }}
+                >
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => goTo(idx)}
+                    disabled={!proposed}
                   >
-                    {isCorrect
-                      ? "Exact ! C'était le coup du moteur."
-                      : "Pas tout à fait…"}
-                  </p>
-                  <p>
-                    Ton coup : <b className="text-ink">{guessSan ?? proposed}</b>
-                  </p>
-                  <p>
-                    Solution : <b className="text-ink">{exercise.best_move_san}</b>
-                  </p>
-                  {opponentReply && (
-                    <p>
-                      Réplique adverse (dans la partie) :{" "}
-                      <b className="text-ink">{opponentReply}</b>
-                    </p>
-                  )}
-                  <p className="text-xs text-muted">
-                    Dans ta partie, tu avais joué{" "}
-                    <b className="text-ink">{exercise.san}</b> au coup{" "}
-                    {exercise.move_number}
-                    {settings.evalDisplay === "cp" &&
-                    exercise.cp_loss !== null &&
-                    exercise.cp_loss !== undefined
-                      ? ` — il perdait l'équivalent de ${(exercise.cp_loss / 100).toFixed(1)} pions`
-                      : exercise.winprob_loss !== null &&
-                          exercise.winprob_loss !== undefined
-                        ? ` — il perdait ${exercise.winprob_loss} pts de probabilité`
-                        : ""}
-                    .
-                  </p>
-                  <Link
-                    to={`/games/${exercise.game_id}?ply=${exercise.ply}`}
-                    className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
-                  >
-                    Voir dans la partie
-                    <ChevronRightIcon className="h-4 w-4" />
-                  </Link>
-                  <Button onClick={next} className="mt-2 w-max px-3 py-1.5 text-xs">
-                    Exercice suivant
+                    Rejouer
+                  </Button>
+                  <Button size="sm" onClick={next}>
+                    {idx + 1 >= exercises.length
+                      ? "Terminer la session"
+                      : "Exercice suivant"}
+                    <ChevronRightIcon className="h-3.5 w-3.5" />
                   </Button>
                 </div>
               )}
-            </div>
-          )}
-        </Card>
-
-        <Card>
-          <h2 className="text-sm font-semibold tracking-tight">Suivi par concept</h2>
-          {etudes && etudes.by_concept.length > 0 ? (
-            <ul className="mt-2 flex flex-col gap-2">
-              {etudes.by_concept.map((c) => (
-                <li key={c.concept ?? "?"} className="flex flex-col gap-1">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-ink">
-                      {c.concept ? (CONCEPT_LABEL[c.concept] ?? c.concept) : "Général"}
-                    </span>
-                    <span className="text-[11px] text-muted tabular-nums">
-                      {c.correct}/{c.n} réussi{c.n > 1 ? "s" : ""} · {c.correct_rate}%
-                    </span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-3">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${Math.min(100, c.correct_rate)}%`,
-                        backgroundColor:
-                          c.correct_rate >= 80
-                            ? "#3fb562"
-                            : c.correct_rate >= 50
-                              ? "#d9a441"
-                              : "#d9534f",
-                      }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
+            </>
           ) : (
-            <p className="mt-2 text-sm text-muted">
-              Réponds à quelques exercices pour voir ta maîtrise par concept. Un concept à
-              ≥80% est considéré comme bien travaillé.
-            </p>
+            <Card>
+              <div className="flex flex-col gap-2 py-6 text-center">
+                <p className="text-sm text-muted">
+                  Aucune bévue disponible pour ce concept.
+                </p>
+                <p className="mx-auto max-w-sm text-xs leading-relaxed text-muted/80">
+                  Les exercices sont générés depuis{" "}
+                  <b className="text-ink">tes parties analysées</b>. Analyse quelques
+                  parties (synchronisation ou import) : elles apparaîtront ici
+                  automatiquement, classées par concept.
+                </p>
+                <div className="flex justify-center gap-2">
+                  <Link
+                    to="/dashboard"
+                    className="text-xs font-medium text-accent hover:underline"
+                  >
+                    Synchroniser
+                  </Link>
+                  <span className="text-xs text-muted">·</span>
+                  <Link
+                    to="/import"
+                    className="text-xs font-medium text-accent hover:underline"
+                  >
+                    Importer une partie
+                  </Link>
+                </div>
+              </div>
+            </Card>
           )}
-          {etudes && etudes.n > 0 ? (
-            <p className="mt-2 text-xs text-muted">
-              Global : <b className="text-ink">{etudes.correct_rate}%</b> de réussite sur{" "}
-              <b className="text-ink">{etudes.n}</b> tentative{etudes.n > 1 ? "s" : ""} (
-              {etudes.last_7d} ces 7 derniers jours).
-            </p>
+
+          {/* Feedback + suite (après la réponse) */}
+          {exercise && revealed && !finished ? (
+            <Card
+              className={
+                isCorrect
+                  ? "border-eval-up/40 bg-eval-up/5"
+                  : "border-eval-down/40 bg-eval-down/5"
+              }
+            >
+              <div className="flex flex-col gap-1.5 text-sm">
+                <p
+                  className={
+                    isCorrect ? "font-medium text-eval-up" : "font-medium text-eval-down"
+                  }
+                >
+                  {isCorrect
+                    ? "Exact ! C'était le coup du moteur."
+                    : proposed
+                      ? "Pas tout à fait…"
+                      : "Solution révélée."}
+                </p>
+                {proposed ? (
+                  <p>
+                    Ton coup : <b className="text-ink">{guessSan ?? proposed}</b>
+                  </p>
+                ) : null}
+                <p>
+                  Solution : <b className="text-ink">{exercise.best_move_san}</b>
+                </p>
+                {opponentReply ? (
+                  <p>
+                    Réplique adverse (dans la partie) :{" "}
+                    <b className="text-ink">{opponentReply}</b>
+                  </p>
+                ) : null}
+                <p className="text-xs text-muted">
+                  Dans ta partie, tu avais joué <b className="text-ink">{exercise.san}</b>{" "}
+                  au coup {exercise.move_number}
+                  {settings.evalDisplay === "cp" &&
+                  exercise.cp_loss !== null &&
+                  exercise.cp_loss !== undefined
+                    ? ` — il perdait l'équivalent de ${(exercise.cp_loss / 100).toFixed(1)} pions`
+                    : exercise.winprob_loss !== null &&
+                        exercise.winprob_loss !== undefined
+                      ? ` — il perdait ${exercise.winprob_loss} pts de probabilité`
+                      : ""}
+                  .
+                </p>
+                <Link
+                  to={`/games/${exercise.game_id}?ply=${exercise.ply}`}
+                  className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
+                >
+                  Voir dans la partie
+                  <ChevronRightIcon className="h-4 w-4" />
+                </Link>
+                {exercise.line && exercise.line.length > 0 ? (
+                  <div className="mt-2 border-t border-line pt-3">
+                    <h3 className="text-sm font-semibold tracking-tight">
+                      Suite de la partie
+                    </h3>
+                    <ul className="mt-1.5 flex flex-col gap-1">
+                      {exercise.line.map((m, i) => (
+                        <li
+                          key={i}
+                          className="flex items-center justify-between gap-2 text-sm"
+                        >
+                          <span>
+                            <span className="text-muted">({i + 1})</span>{" "}
+                            <b className="text-ink">{m.san}</b>
+                          </span>
+                          <span className="text-xs text-muted">
+                            meilleur :{" "}
+                            <b className="text-accent">{m.best_move_san ?? "—"}</b>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-1 text-xs text-muted">
+                      Rejoue toute la séquence pour mieux la mémoriser.
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            </Card>
           ) : null}
-        </Card>
+        </div>
+
+        {/* ---------------- panneau latéral ---------------- */}
+        <div className="flex flex-col gap-4">
+          {exercise && !finished ? (
+            <Card className="flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold tracking-tight">Session</h2>
+                <span className="rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">
+                  {answered}/{exercises.length}
+                </span>
+              </div>
+              <div className="flex gap-4">
+                <div>
+                  <div className="text-xs text-muted">Trouvés</div>
+                  <div className="mt-0.5 text-xl font-semibold tabular-nums text-eval-up">
+                    {correct}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted">Manqués</div>
+                  <div className="mt-0.5 text-xl font-semibold tabular-nums text-eval-down">
+                    {failed}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted">Série</div>
+                  <div className="mt-0.5 text-xl font-semibold tabular-nums">
+                    {correct > 0
+                      ? Math.round((correct / Math.max(1, answered)) * 100)
+                      : 0}
+                    %
+                  </div>
+                </div>
+              </div>
+              <div className="h-px bg-line" />
+              <p className="text-xs text-muted">
+                Tu jouais {colorLabel} · Exercice {idx + 1}/{exercises.length}
+              </p>
+            </Card>
+          ) : null}
+
+          {/* Suivi par concept */}
+          <Card>
+            <h2 className="text-sm font-semibold tracking-tight">Suivi par concept</h2>
+            {etudes && etudes.by_concept.length > 0 ? (
+              <ul className="mt-2 flex flex-col gap-2">
+                {etudes.by_concept.map((c) => (
+                  <li key={c.concept ?? "?"} className="flex flex-col gap-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs text-ink">
+                        {c.concept ? (CONCEPT_LABEL[c.concept] ?? c.concept) : "Général"}
+                      </span>
+                      <span className="text-[11px] text-muted tabular-nums">
+                        {c.correct}/{c.n} réussi{c.n > 1 ? "s" : ""} · {c.correct_rate}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-surface-3">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${Math.min(100, c.correct_rate)}%`,
+                          backgroundColor:
+                            c.correct_rate >= 80
+                              ? "#3fb562"
+                              : c.correct_rate >= 50
+                                ? "#d9a441"
+                                : "#d9534f",
+                        }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-muted">
+                Réponds à quelques exercices pour voir ta maîtrise par concept. Un concept
+                à ≥80% est considéré comme bien travaillé.
+              </p>
+            )}
+            {etudes && etudes.n > 0 ? (
+              <p className="mt-2 text-xs text-muted">
+                Global : <b className="text-ink">{etudes.correct_rate}%</b> de réussite
+                sur <b className="text-ink">{etudes.n}</b> tentative
+                {etudes.n > 1 ? "s" : ""} ({etudes.last_7d} ces 7 derniers jours).
+              </p>
+            ) : null}
+          </Card>
+        </div>
       </div>
     </div>
   );
