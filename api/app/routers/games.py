@@ -30,6 +30,7 @@ async def list_games(
     time_class: str | None = None,
     status: str | None = None,
     eco: str | None = None,
+    q: str | None = None,
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
 ) -> GamesPage:
@@ -44,6 +45,18 @@ async def list_games(
     if eco:
         sql += " AND eco=?"
         params.append(eco)
+    if q and q.strip():
+        # Échappe les jokers SQLite (%, _) et le backslash lui-même.
+        like = (
+            "%"
+            + q.strip().replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
+            + "%"
+        )
+        sql += (
+            " AND (white LIKE ? ESCAPE '\\' OR black LIKE ? ESCAPE '\\'"
+            " OR opening_name LIKE ? ESCAPE '\\')"
+        )
+        params += [like, like, like]
     cursor = await db.execute("SELECT COUNT(*) AS total " + sql, params)
     total = (await cursor.fetchone())["total"]
     cursor = await db.execute(
