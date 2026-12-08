@@ -31,6 +31,21 @@ function opponentOf(g: GameOut): { name: string; elo: number | null; color: stri
   return { name: g.white, elo: g.white_elo, color: "Blancs" };
 }
 
+function dayLabel(day: string): string {
+  if (day === "Autres") return "Date inconnue";
+  const d = new Date(day);
+  const startOf = (x: Date) =>
+    new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = (startOf(new Date()) - startOf(d)) / 86_400_000;
+  if (diff === 0) return "Aujourd'hui";
+  if (diff === 1) return "Hier";
+  return d.toLocaleDateString("fr-FR", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}
+
 export default function Games() {
   const navigate = useNavigate();
   const [timeClass, setTimeClass] = useState("");
@@ -301,18 +316,9 @@ export default function Games() {
 
           {groups.map(([day, dayGames]) => (
             <div key={day}>
-              <div className="mb-1.5 flex items-baseline justify-between gap-2 px-0.5">
-                <span className="text-xs font-medium text-muted">
-                  {day === "Autres"
-                    ? "Date inconnue"
-                    : new Date(day).toLocaleDateString("fr-FR", {
-                        weekday: "long",
-                        day: "2-digit",
-                        month: "long",
-                        year: "numeric",
-                      })}
-                </span>
-                <span className="text-xs text-muted tabular-nums">
+              <div className="mb-1 flex items-baseline justify-between gap-2 px-0.5">
+                <span className="text-xs font-semibold text-muted">{dayLabel(day)}</span>
+                <span className="text-[11px] text-muted tabular-nums">
                   {dayGames.length} partie{dayGames.length > 1 ? "s" : ""}
                 </span>
               </div>
