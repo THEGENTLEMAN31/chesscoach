@@ -29,8 +29,7 @@ export default function Profile() {
   const profile = profileQ.data as PlayerProfile | undefined;
 
   const target =
-    (profile?.objective.targets?.[timeClass] ?? profile?.objective.target_elo) ??
-    null;
+    profile?.objective.targets?.[timeClass] ?? profile?.objective.target_elo ?? null;
   const gap = profile?.objective.gap ?? null;
 
   const targets = objectivesQ.data?.targets ?? {};
@@ -105,7 +104,12 @@ export default function Profile() {
           Laisse vide pour garder la cible actuelle ({targets.rapid ?? 2000} /{" "}
           {targets.blitz ?? 1800}). Le profil est recalculé automatiquement.
         </p>
-        <Button onClick={() => void saveObjectives()} disabled={savingObj} className="mt-3 px-3 py-1.5 text-xs">
+        <Button
+          onClick={() => void saveObjectives()}
+          disabled={savingObj}
+          size="sm"
+          className="mt-3"
+        >
           {savingObj ? "Enregistrement…" : "Enregistrer mes objectifs"}
         </Button>
       </Card>
@@ -127,14 +131,21 @@ export default function Profile() {
                 sub={gap !== null ? `${gap > 0 ? "+" : ""}${gap} d'écart` : undefined}
               />
             ) : null}
-            <Stat label="Progression" value={profile.objective?.progression_pct ?? "—"} sub="vers l'objectif" />
+            <Stat
+              label="Progression"
+              value={profile.objective?.progression_pct ?? "—"}
+              sub="vers l'objectif"
+            />
           </Card>
           {profile.strengths && profile.strengths.length > 0 ? (
             <Card className="col-span-2">
               <h2 className="text-sm font-medium text-muted">Forces</h2>
               <ul className="mt-2 flex flex-col gap-1.5">
                 {profile.strengths.map((s, i) => (
-                  <li key={i} className="flex items-baseline justify-between gap-2 text-sm">
+                  <li
+                    key={i}
+                    className="flex items-baseline justify-between gap-2 text-sm"
+                  >
                     <span>{s.label}</span>
                     <span className="text-muted text-xs tabular-nums">{s.value}</span>
                   </li>
@@ -147,9 +158,14 @@ export default function Profile() {
               <h2 className="text-sm font-medium text-muted">Faiblesses</h2>
               <ul className="mt-2 flex flex-col gap-1.5">
                 {profile.weaknesses.map((w, i) => (
-                  <li key={i} className="flex items-baseline justify-between gap-2 text-sm">
+                  <li
+                    key={i}
+                    className="flex items-baseline justify-between gap-2 text-sm"
+                  >
                     <span>{w.family}</span>
-                    <span className="text-muted text-xs tabular-nums">CPL +{w.avg_loss.toFixed(1)}</span>
+                    <span className="text-muted text-xs tabular-nums">
+                      CPL +{w.avg_loss.toFixed(1)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -168,7 +184,10 @@ export default function Profile() {
               </div>
               <ul className="mt-2 flex flex-col gap-1.5">
                 {profile.concepts_missing.map((c, i) => (
-                  <li key={i} className="flex items-baseline justify-between gap-2 text-sm">
+                  <li
+                    key={i}
+                    className="flex items-baseline justify-between gap-2 text-sm"
+                  >
                     <Link
                       to={`/training?concept=${encodeURIComponent(c.key)}`}
                       className="text-ink underline-offset-2 hover:text-accent hover:underline"
@@ -177,7 +196,9 @@ export default function Profile() {
                     </Link>
                     <span className="text-muted text-xs tabular-nums">
                       {c.n} coup{c.n > 1 ? "s" : ""}
-                      {c.blunders > 0 ? ` · ${c.blunders} gaffe${c.blunders > 1 ? "s" : ""}` : ""}
+                      {c.blunders > 0
+                        ? ` · ${c.blunders} gaffe${c.blunders > 1 ? "s" : ""}`
+                        : ""}
                     </span>
                   </li>
                 ))}
@@ -189,9 +210,14 @@ export default function Profile() {
               <h2 className="text-sm font-medium text-muted">Causes racines</h2>
               <ul className="mt-2 flex flex-col gap-1.5">
                 {profile.root_causes.map((c, i) => (
-                  <li key={i} className="flex items-baseline justify-between gap-2 text-sm">
+                  <li
+                    key={i}
+                    className="flex items-baseline justify-between gap-2 text-sm"
+                  >
                     <span>{c.label}</span>
-                    <span className="text-muted text-xs tabular-nums">{Math.round(c.share * 100)}%</span>
+                    <span className="text-muted text-xs tabular-nums">
+                      {Math.round(c.share * 100)}%
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -199,7 +225,9 @@ export default function Profile() {
           ) : null}
         </div>
       ) : (
-        <p className="text-sm text-muted">Profil indisponible — lance une synchronisation puis un recalcul.</p>
+        <p className="text-sm text-muted">
+          Profil indisponible — lance une synchronisation puis un recalcul.
+        </p>
       )}
     </div>
   );

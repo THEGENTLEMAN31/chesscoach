@@ -172,11 +172,14 @@ export default function Settings() {
       <Card className="flex items-center justify-between">
         <div>
           <div className="text-sm font-medium">{user?.chesscom_username}</div>
-          <div className="mt-0.5 text-xs text-muted">
-            {user?.email}
-          </div>
+          <div className="mt-0.5 text-xs text-muted">{user?.email}</div>
         </div>
-        <Button variant="ghost" onClick={() => void logout()} className="text-xs text-danger hover:bg-surface-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => void logout()}
+          className="text-danger hover:bg-surface-3"
+        >
           Se déconnecter
         </Button>
       </Card>
@@ -187,8 +190,8 @@ export default function Settings() {
           <div>
             <div className="text-sm text-ink">Exporter mes données</div>
             <p className="mt-0.5 text-xs text-muted">
-              Toutes tes parties (PGN inclus), ton profil, tes objectifs et tes
-              digests, dans un fichier JSON.
+              Toutes tes parties (PGN inclus), ton profil, tes objectifs et tes digests,
+              dans un fichier JSON.
             </p>
           </div>
           <Button
@@ -203,8 +206,8 @@ export default function Settings() {
         <div className="border-t border-line pt-3">
           <div className="text-sm text-danger">Supprimer mon compte</div>
           <p className="mt-0.5 text-xs text-muted">
-            Définitif : compte, parties, analyses, exercices et objectifs sont
-            effacés. Aucun retour possible.
+            Définitif : compte, parties, analyses, exercices et objectifs sont effacés.
+            Aucun retour possible.
           </p>
           {!deleteOpen ? (
             <Button
@@ -323,41 +326,49 @@ export default function Settings() {
             Choisis l'apparence des cases. « Auto » suit le thème clair/sombre.
           </span>
           <div className="mt-2 flex flex-wrap gap-2">
-            {(["auto", "walnut", "moss", "ocean", "sand", "midnight", "graphite"] as BoardThemeId[]).map(
-              (id) => {
-                const preset =
-                  id === "auto"
-                    ? theme === "light"
-                      ? BOARD_THEMES.walnut
-                      : BOARD_THEMES.midnight
-                    : BOARD_THEMES[id as Exclude<BoardThemeId, "auto" | "custom">];
-                const label = id === "auto" ? "Auto" : preset.label;
-                const active = game.boardTheme === id;
-                return (
-                  <button
-                    key={id}
-                    onClick={() => patchGame({ boardTheme: id })}
-                    aria-pressed={active}
-                    className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
-                      active
-                        ? "border-accent bg-accent/10 text-ink"
-                        : "border-line text-muted hover:text-ink"
-                    }`}
+            {(
+              [
+                "auto",
+                "walnut",
+                "moss",
+                "ocean",
+                "sand",
+                "midnight",
+                "graphite",
+              ] as BoardThemeId[]
+            ).map((id) => {
+              const preset =
+                id === "auto"
+                  ? theme === "light"
+                    ? BOARD_THEMES.walnut
+                    : BOARD_THEMES.midnight
+                  : BOARD_THEMES[id as Exclude<BoardThemeId, "auto" | "custom">];
+              const label = id === "auto" ? "Auto" : preset.label;
+              const active = game.boardTheme === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => patchGame({ boardTheme: id })}
+                  aria-pressed={active}
+                  className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+                    active
+                      ? "border-accent bg-accent/10 text-ink"
+                      : "border-line text-muted hover:text-ink"
+                  }`}
+                >
+                  <span
+                    className="grid h-5 w-5 grid-cols-2 overflow-hidden rounded-[3px] border border-line"
+                    aria-hidden
                   >
-                    <span
-                      className="grid h-5 w-5 grid-cols-2 overflow-hidden rounded-[3px] border border-line"
-                      aria-hidden
-                    >
-                      <span style={{ background: preset.light }} />
-                      <span style={{ background: preset.dark }} />
-                      <span style={{ background: preset.dark }} />
-                      <span style={{ background: preset.light }} />
-                    </span>
-                    {label}
-                  </button>
-                );
-              },
-            )}
+                    <span style={{ background: preset.light }} />
+                    <span style={{ background: preset.dark }} />
+                    <span style={{ background: preset.dark }} />
+                    <span style={{ background: preset.light }} />
+                  </span>
+                  {label}
+                </button>
+              );
+            })}
           </div>
         </div>
         <div className="border-t border-line pt-3">
