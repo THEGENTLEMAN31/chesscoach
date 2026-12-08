@@ -286,6 +286,10 @@ chesscoach/
 
 ## Notes
 
+- **Navigation clavier** : dans la revue de partie, `← → ↑ ↓`/`Home`/`End`
+  naviguent les coups, `F` retourne l'échiquier, `?` ouvre l'aide. Dans
+  l'entraînement, `Espace` = indice, `P` = passer. Les raccourcis sont ignorés
+  dans les champs de saisie (voir `web/src/lib/hotkeys.ts`).
 - Licence : usage personnel. Le profil est calculé + caché par format et invalide quand le volume change.
 - Le digest hebdo est **déterministe** par défaut (facts + template) ; le LLM n'apporte que la narration.
 - L'agent conversationnel LLM est actuellement **dormant** (le module agent/profile alimente le profil pédagogique ; les routes de discussion ne sont pas exposées).
