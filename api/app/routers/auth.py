@@ -118,6 +118,8 @@ _USER_TABLES = (
     "profile_history",
     "studied_positions",
     "study_cards",
+    "payment_orders",
+    "cosmetic_purchases",
 )
 
 
@@ -197,6 +199,15 @@ async def export_account(
         )
         yield ', "digests": '
         cur = await db.execute("SELECT * FROM digests WHERE username=?", (username,))
+        yield json.dumps(
+            [dict(r) for r in await cur.fetchall()], ensure_ascii=False, default=str
+        )
+        yield ', "cosmetics": '
+        cur = await db.execute(
+            "SELECT sku, paypal_order_id, amount_cents, currency, source, created_at "
+            "FROM cosmetic_purchases WHERE username=?",
+            (username,),
+        )
         yield json.dumps(
             [dict(r) for r in await cur.fetchall()], ensure_ascii=False, default=str
         )

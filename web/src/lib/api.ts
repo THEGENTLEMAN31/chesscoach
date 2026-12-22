@@ -8,6 +8,9 @@ import type {
   GamesPage,
   GameOut,
   MoveOut,
+  ShopCaptureResult,
+  ShopCatalog,
+  ShopOrderCreated,
   Stats,
   SyncStatus,
 } from "./types";
@@ -182,4 +185,25 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  // --------------------------------------------------------------- boutique
+  shopCatalog: () => request<ShopCatalog>("/api/shop/catalog"),
+
+  shopCreateOrder: (sku: string) =>
+    request<ShopOrderCreated>("/api/shop/orders", {
+      method: "POST",
+      body: JSON.stringify({ sku }),
+    }),
+
+  shopCaptureOrder: (orderId: string) =>
+    request<ShopCaptureResult>(
+      `/api/shop/orders/${encodeURIComponent(orderId)}/capture`,
+      { method: "POST" },
+    ),
+
+  shopCancelOrder: (orderId: string) =>
+    request<{ ok: boolean }>(
+      `/api/shop/orders/${encodeURIComponent(orderId)}/cancel`,
+      { method: "POST" },
+    ),
 };

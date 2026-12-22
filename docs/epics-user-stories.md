@@ -76,3 +76,14 @@
 - US 8.6 — ✅ CI GitHub Actions (pytest + vitest + build).
 - US 8.7 — ✅ Sonde uptime 5 min + alerte Discord/webhook.
 - US 8.8 — ☐ Domaine vérifié sur Resend (RESEND_KEY prod) pour l'envoi réel.
+## Epic 9 — Cosmétiques & boutique
+**Objectif** : personnaliser Cavalel et soutenir le projet via PayPal, sans toucher à la gratuité de l'analyse.
+
+- US 9.1 — ✅ Catalogue serveur : 6 thèmes d'échiquier, 5 accents, 5 badges + pack Cavalel Plus (prix serveur).
+- US 9.2 — ✅ Paiement PayPal Orders v2 en redirection hébergée (aucune carte saisie sur Cavalel).
+- US 9.3 — ✅ Capture vérifiée (statut, article, compte, devise, montant) + déblocage idempotent.
+- US 9.4 — ✅ Webhook signé `PAYMENT.CAPTURE.COMPLETED` (filet de sécurité, dédupliqué).
+- US 9.5 — ✅ Boutique `/boutique` + verrous dans Réglages + badges de profil équipables.
+- US 9.6 — ✅ Pack Cavalel Plus débloquant tous les cosmétiques actuels et futurs.
+- US 9.7 — ☐ Identifiants PayPal sandbox renseignés puis test acheteur sandbox.
+- US 9.8 — ☐ Passage en live (application PayPal Live + webhook prod).

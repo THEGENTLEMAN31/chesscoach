@@ -180,3 +180,36 @@ export interface EtudePayload {
   attempt?: string | null;
   correct: boolean;
 }
+// -------------------------------------------------------------- boutique
+export interface ShopItem {
+  sku: string;
+  kind: "board" | "accent" | "badge" | "bundle";
+  name: string;
+  description: string;
+  price_cents: number;
+  metadata: Record<string, string>;
+}
+
+export interface ShopCatalog {
+  currency: string;
+  paypal_configured: boolean;
+  paypal_env: string | null;
+  items: ShopItem[];
+  bundle: ShopItem;
+  owned: string[];
+  bundle_owned: boolean;
+}
+
+export interface ShopOrderCreated {
+  order_id: string;
+  approve_url: string;
+  status: string;
+}
+
+export interface ShopCaptureResult {
+  ok: boolean;
+  order_id: string;
+  sku: string;
+  owned: string[];
+  bundle_owned: boolean;
+}

@@ -1,8 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useSession } from "../lib/session";
 import { currentTheme, setTheme } from "../lib/theme";
+import {
+  applyPersonalization,
+  useGameSettingsState,
+} from "../lib/game/settings";
+import { useShop } from "../lib/shop";
 import { Brand } from "./Logo";
+import ProfileBadge from "./ProfileBadge";
 import {
   ChartIcon,
   GridIcon,
@@ -10,6 +16,7 @@ import {
   LogoutIcon,
   MoonIcon,
   SettingsIcon,
+  StoreIcon,
   SunIcon,
   TargetIcon,
   UserIcon,
@@ -27,6 +34,14 @@ export default function Layout() {
   const { user, logout } = useSession();
   const location = useLocation();
   const [theme, setThemeState] = useState(currentTheme());
+  const game = useGameSettingsState();
+  const fetchCatalog = useShop((s) => s.fetchCatalog);
+  const username = user?.chesscom_username;
+
+  useEffect(() => {
+    if (!username) return;
+    void fetchCatalog().then(() => applyPersonalization());
+  }, [username, fetchCatalog]);
 
   const current = NAV.find((n) => location.pathname.startsWith(n.to));
 
@@ -65,6 +80,19 @@ export default function Layout() {
         </nav>
         <div className="flex flex-col gap-1 border-t border-line pt-3">
           <NavLink
+            to="/boutique"
+            className={({ isActive }) =>
+              navItem(
+                isActive
+                  ? "bg-surface-3 text-ink"
+                  : "text-muted hover:bg-surface-3/60 hover:text-ink",
+              )
+            }
+          >
+            <StoreIcon className="h-4.5 w-4.5" />
+            Boutique
+          </NavLink>
+          <NavLink
             to="/settings"
             className={({ isActive }) =>
               navItem(
@@ -84,6 +112,7 @@ export default function Layout() {
             <span className="truncate text-sm text-muted">
               {user?.chesscom_username}
             </span>
+            <ProfileBadge sku={game.equippedBadge} compact />
           </div>
         </div>
       </aside>
@@ -97,6 +126,13 @@ export default function Layout() {
             {current?.label ?? "Cavalel"}
           </h1>
           <div className="flex items-center gap-1.5">
+            <NavLink
+              to="/boutique"
+              aria-label="Boutique"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-3 hover:text-ink md:hidden"
+            >
+              <StoreIcon className="h-4.5 w-4.5" />
+            </NavLink>
             <NavLink
               to="/settings"
               aria-label="Réglages"

@@ -1,16 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, Card } from "../components/ui";
-import { MoonIcon, SunIcon } from "../components/icons";
+import { LockIcon, MoonIcon, StoreIcon, SunIcon } from "../components/icons";
 import { api, ApiError } from "../lib/api";
 import { useToast } from "../lib/toast";
 import { currentTheme, setTheme } from "../lib/theme";
 import type { Theme } from "../lib/theme";
 import { useSession } from "../lib/session";
+import { BADGES } from "../lib/cosmetics";
+import { isSkuOwned, useShop } from "../lib/shop";
 import {
   ACCENTS,
   BOARD_THEMES,
+  accentSku,
   applyPersonalization,
+  boardSku,
+  isAccentUnlocked,
+  isBoardUnlocked,
   loadSettings,
   saveSettings,
   type AccentId,
@@ -77,6 +83,34 @@ export default function Settings() {
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const fetchCatalog = useShop((s) => s.fetchCatalog);
+  const ownedSkus = useShop((s) => s.owned);
+
+  useEffect(() => {
+    void fetchCatalog().then(() => {
+      if (useShop.getState().loaded) {
+        const current = loadSettings();
+        let changed = false;
+        if (!isBoardUnlocked(current.boardTheme)) {
+          current.boardTheme = "auto";
+          changed = true;
+        }
+        if (!isAccentUnlocked(current.accent)) {
+          current.accent = "blue";
+          changed = true;
+        }
+        if (current.equippedBadge && !isSkuOwned(current.equippedBadge)) {
+          current.equippedBadge = null;
+          changed = true;
+        }
+        if (changed) {
+          saveSettings(current);
+          setGame(current);
+        }
+      }
+      applyPersonalization();
+    });
+  }, [fetchCatalog]);
 
   const exportData = async () => {
     setExportBusy(true);
@@ -181,6 +215,22 @@ export default function Settings() {
           className="text-danger hover:bg-surface-3"
         >
           Se déconnecter
+        </Button>
+      </Card>
+
+      <SectionTitle>Boutique</SectionTitle>
+      <Card className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <StoreIcon className="h-4 w-4 text-accent" />
+            Boutique cosmétique
+          </div>
+          <p className="mt-0.5 text-xs text-muted">
+            Thèmes d'échiquier, couleurs d'accent et badges à débloquer avec PayPal.
+          </p>
+        </div>
+        <Button size="sm" variant="secondary" onClick={() => navigate("/boutique")}>
+          Ouvrir la boutique
         </Button>
       </Card>
 
@@ -323,18 +373,17 @@ export default function Settings() {
         <div>
           <span className="block text-sm text-ink">Thème de l'échiquier</span>
           <span className="mt-0.5 block text-xs text-muted">
-            Choisis l'apparence des cases. « Auto » suit le thème clair/sombre.
+            Choisis l'apparence des cases. « Auto » suit le thème clair/sombre. Les
+            thèmes verrouillés se débloquent dans la boutique.
           </span>
           <div className="mt-2 flex flex-wrap gap-2">
             {(
               [
                 "auto",
-                "walnut",
-                "moss",
-                "ocean",
-                "sand",
-                "midnight",
-                "graphite",
+                ...(Object.keys(BOARD_THEMES) as Exclude<
+                  BoardThemeId,
+                  "auto" | "custom"
+                >[]),
               ] as BoardThemeId[]
             ).map((id) => {
               const preset =
@@ -344,16 +393,25 @@ export default function Settings() {
                     : BOARD_THEMES.midnight
                   : BOARD_THEMES[id as Exclude<BoardThemeId, "auto" | "custom">];
               const label = id === "auto" ? "Auto" : preset.label;
-              const active = game.boardTheme === id;
+              const sku = boardSku(id);
+              const locked = sku !== null && !ownedSkus.includes(sku);
+              const active = game.boardTheme === id && !locked;
               return (
                 <button
                   key={id}
-                  onClick={() => patchGame({ boardTheme: id })}
+                  onClick={() =>
+                    locked && sku
+                      ? navigate(`/boutique?sku=${sku}`)
+                      : patchGame({ boardTheme: id })
+                  }
                   aria-pressed={active}
+                  title={locked ? "Débloquer dans la boutique" : label}
                   className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
                     active
                       ? "border-accent bg-accent/10 text-ink"
-                      : "border-line text-muted hover:text-ink"
+                      : locked
+                        ? "border-line text-muted/70 hover:border-accent/40 hover:text-ink"
+                        : "border-line text-muted hover:text-ink"
                   }`}
                 >
                   <span
@@ -366,6 +424,7 @@ export default function Settings() {
                     <span style={{ background: preset.light }} />
                   </span>
                   {label}
+                  {locked ? <LockIcon className="h-3 w-3" /> : null}
                 </button>
               );
             })}
@@ -377,18 +436,27 @@ export default function Settings() {
             La teinte des liens, boutons et courbes principales.
           </span>
           <div className="mt-2 flex flex-wrap gap-2">
-            {(["blue", "teal", "violet", "amber", "rose"] as AccentId[]).map((id) => {
-              const preset = ACCENTS[id as Exclude<AccentId, "custom">];
-              const active = game.accent === id;
+            {(Object.keys(ACCENTS) as Exclude<AccentId, "custom">[]).map((id) => {
+              const preset = ACCENTS[id];
+              const sku = accentSku(id);
+              const locked = sku !== null && !ownedSkus.includes(sku);
+              const active = game.accent === id && !locked;
               return (
                 <button
                   key={id}
-                  onClick={() => patchGame({ accent: id })}
+                  onClick={() =>
+                    locked && sku
+                      ? navigate(`/boutique?sku=${sku}`)
+                      : patchGame({ accent: id })
+                  }
                   aria-pressed={active}
+                  title={locked ? "Débloquer dans la boutique" : preset.label}
                   className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
                     active
                       ? "border-accent bg-accent/10 text-ink"
-                      : "border-line text-muted hover:text-ink"
+                      : locked
+                        ? "border-line text-muted/70 hover:border-accent/40 hover:text-ink"
+                        : "border-line text-muted hover:text-ink"
                   }`}
                 >
                   <span
@@ -397,6 +465,58 @@ export default function Settings() {
                     aria-hidden
                   />
                   {preset.label}
+                  {locked ? <LockIcon className="h-3 w-3" /> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="border-t border-line pt-3">
+          <span className="block text-sm text-ink">Badge de profil</span>
+          <span className="mt-0.5 block text-xs text-muted">
+            Affiche un badge à côté de ton pseudo. Les badges se débloquent dans la
+            boutique.
+          </span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => patchGame({ equippedBadge: null })}
+              aria-pressed={!game.equippedBadge}
+              className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+                !game.equippedBadge
+                  ? "border-accent bg-accent/10 text-ink"
+                  : "border-line text-muted hover:text-ink"
+              }`}
+            >
+              Aucun
+            </button>
+            {BADGES.map((badge) => {
+              const owned = ownedSkus.includes(badge.sku);
+              const active = game.equippedBadge === badge.sku && owned;
+              return (
+                <button
+                  key={badge.sku}
+                  type="button"
+                  onClick={() =>
+                    owned
+                      ? patchGame({ equippedBadge: badge.sku })
+                      : navigate(`/boutique?sku=${badge.sku}`)
+                  }
+                  aria-pressed={active}
+                  title={owned ? badge.label : "Débloquer dans la boutique"}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+                    active
+                      ? "border-accent bg-accent/10 text-ink"
+                      : owned
+                        ? "border-line text-muted hover:text-ink"
+                        : "border-line text-muted/70 hover:border-accent/40 hover:text-ink"
+                  }`}
+                >
+                  <span style={{ color: badge.color }} aria-hidden>
+                    {badge.symbol}
+                  </span>
+                  {badge.label}
+                  {!owned ? <LockIcon className="h-3 w-3" /> : null}
                 </button>
               );
             })}

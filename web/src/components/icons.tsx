@@ -162,3 +162,24 @@ export const FlipIcon = (p: P) => (
     <path d="M3 16h18M19 14l2 2-2 2" />
   </svg>
 );
+
+export const StoreIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 10v10h16V10" />
+    <path d="M3 10l2-6h14l2 6" />
+    <path d="M9 20v-6h6v6" />
+  </svg>
+);
+
+export const LockIcon = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
+
+export const CheckIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="m5 12 5 5 9-10" />
+  </svg>
+);

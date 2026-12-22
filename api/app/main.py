@@ -22,6 +22,7 @@ from .config import settings
 from .db import init_db
 from .logging_setup import RequestIdMiddleware, setup_logging
 from .openings import OpeningBook
+from .paypal import PayPalClient
 from .ratelimit import MemorySlidingWindow, RateLimitMiddleware
 from .services.manager import SyncManager
 from .users import ensure_seed_user, init_user_engine
@@ -86,12 +87,24 @@ async def lifespan(app: FastAPI):
     # Auth : table `users` (SQLAlchemy) + seed admin sur la data historique.
     await init_user_engine()
     await ensure_seed_user(app.state.db)
+    app.state.paypal = (
+        PayPalClient(
+            settings.paypal_client_id or "",
+            settings.paypal_client_secret or "",
+            base_url=settings.paypal_api_base,
+            webhook_id=settings.paypal_webhook_id,
+        )
+        if settings.paypal_configured
+        else None
+    )
     autosync = asyncio.create_task(_autosync_loop(app))
     logger.info("API prête (book=%s positions)", len(app.state.book._by_epd))
 
     yield
     autosync.cancel()
     await app.state.manager.shutdown()
+    if app.state.paypal is not None:
+        await app.state.paypal.aclose()
     await app.state.analyzer.aclose()
     await app.state.chesscom.aclose()
     await app.state.db.close()
@@ -101,13 +114,14 @@ app = FastAPI(title="ChessCoach API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(RequestIdMiddleware)
 app.add_middleware(RateLimitMiddleware, limiter=MemorySlidingWindow())
 
-from .routers import auth, games, stats, sync, training  # noqa: E402
+from .routers import auth, games, shop, stats, sync, training  # noqa: E402
 
 app.include_router(auth.router)
 app.include_router(sync.router)
 app.include_router(games.router)
 app.include_router(stats.router)
 app.include_router(training.router)
+app.include_router(shop.router)
 
 
 @app.get("/health")

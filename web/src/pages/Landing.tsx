@@ -63,7 +63,7 @@ const STEPS = [
 const FAQ = [
   {
     q: "C'est vraiment gratuit ?",
-    a: "Oui. Le moteur tourne sur ton appareil, donc le coût marginal est proche de zéro. Pas de version premium cachée.",
+    a: "Oui, l'analyse et les exercices restent gratuits : le moteur tourne sur ton appareil. Seuls des cosmétiques optionnels (thèmes d'échiquier, accents, badges) sont payants pour soutenir le projet.",
   },
   {
     q: "Je dois quitter chess.com ?",

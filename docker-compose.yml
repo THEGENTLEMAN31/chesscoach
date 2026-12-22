@@ -17,6 +17,10 @@ services:
       - "RESEND_FROM=${RESEND_FROM:-Cavalel <onboarding@resend.dev>}"
       - SEED_ADMIN_PASSWORD=${SEED_ADMIN_PASSWORD:-}
       - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-true}
+      - PAYPAL_ENV=${PAYPAL_ENV:-sandbox}
+      - PAYPAL_CLIENT_ID=${PAYPAL_CLIENT_ID:-}
+      - PAYPAL_CLIENT_SECRET=${PAYPAL_CLIENT_SECRET:-}
+      - PAYPAL_WEBHOOK_ID=${PAYPAL_WEBHOOK_ID:-}
     ports:
       # publié sur le host pour que Caddy (host) proxifie /api/ directement
       - "127.0.0.1:8001:8001"

@@ -149,8 +149,39 @@ Toute la donnée métier est scopée par `username` (le pseudo canonique de la s
 | `GET/PUT` | `/api/profile/objectives` | Objectifs Elo rapide/blitz (recalcul auto) |
 | `GET` | `/api/exercices` · `/api/moves` · `GET/POST /api/etudes` | Exercices (rotation) + coups fautifs + tentatives |
 | `GET` | `/api/digest/latest` · `POST /api/digest/generate` | Digest hebdo (déterministe, LLM optionnel) |
+| `GET` | `/api/shop/catalog` | Catalogue cosmétique + articles débloqués + état PayPal |
+| `POST` | `/api/shop/orders` | Crée une commande PayPal et renvoie l'URL de paiement hébergée |
+| `POST` | `/api/shop/orders/{id}/capture` | Capture et vérifie le paiement, débloque le cosmétique |
+| `POST` | `/api/shop/orders/{id}/cancel` | Marque une commande non payée comme annulée |
+| `POST` | `/api/shop/webhook` | Webhook PayPal signé (`PAYMENT.CAPTURE.COMPLETED`) |
 
 Tout est scopé par la session (`current_username`) sauf `/health`.
+
+### Boutique cosmétique & PayPal
+
+- Catalogue serveur (`api/app/shop.py`) : thèmes d'échiquier, accents et badges
+  de profil payants à l'unité (1,49 € / 1,99 €) ou via le pack **Cavalel Plus**
+  (9,99 €, paiement unique, sans abonnement). L'analyse et les exercices restent
+  gratuits.
+- Endpoints : `GET /api/shop/catalog`, `POST /api/shop/orders`,
+  `POST /api/shop/orders/{id}/capture`, `POST /api/shop/orders/{id}/cancel`,
+  `POST /api/shop/webhook`.
+- Paiement **PayPal Orders v2** en redirection hébergée : Cavalel crée la
+  commande et redirige vers paypal.com ; l'acheteur saisit son moyen de paiement
+  uniquement chez PayPal (aucune carte ni identifiant bancaire ne transite par
+  Cavalel). Au retour sur `/boutique`, le serveur capture, vérifie statut,
+  article, compte, devise et montant, puis débloque le cosmétique (idempotent).
+  Le webhook signé `PAYMENT.CAPTURE.COMPLETED` sert de filet de sécurité.
+- Configuration (voir `.env.example`) : renseigner `PAYPAL_ENV=sandbox` d'abord,
+  puis `PAYPAL_CLIENT_ID` et `PAYPAL_CLIENT_SECRET` (identifiants d'une
+  application REST créée sur developer.paypal.com — jamais son email/mot de
+  passe de compte ni une carte). `PAYPAL_WEBHOOK_ID` est optionnel mais
+  recommandé en prod. Sans ces identifiants, la boutique reste visible mais
+  l'achat est désactivé (503 côté API).
+- Passer en production uniquement après un test complet en sandbox avec un
+  compte acheteur de test : créer une application Live, mettre
+  `PAYPAL_ENV=live` et les identifiants live, puis configurer le webhook vers
+  `https://cavalel.josebonga.com/api/shop/webhook`.
 
 ---
 
@@ -198,6 +229,9 @@ Voir `.env.example`. Réglages avancés dans `api/app/config.py`.
 | `LLM_ENABLED` / `OPENROUTER_*` | `false` | Digest narratif (optionnel) |
 | `ANALYZER_URL` | `http://analyzer:8002` | Service moteur natif |
 | `RESEND_KEY` / `RESEND_FROM` | —/`onboarding@resend.dev` | Email de reset de mot de passe (sans clé : lien dans les logs) |
+| `PAYPAL_ENV` | `sandbox` | `sandbox` ou `live` (API PayPal Orders v2) |
+| `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` | — | Identifiants de l'application REST PayPal (boutique) |
+| `PAYPAL_WEBHOOK_ID` | — | ID du webhook PayPal (filet de sécurité capture) |
 | `VERIFY_EMAIL` | `false` | Vérification email à l'inscription (à activer si besoin) |
 
 Réglages moteur/sync (`config.py`) : profondeur rapide `18` / blitz `16`, `movetime` 2 s, batch d'analyse 25, auto-sync toutes les 6 h (`sync_months` défaut 1), décalage horaire du joueur pour l'analyse « soirée ».

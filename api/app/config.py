@@ -67,9 +67,31 @@ class Settings(BaseSettings):
     # False en prod pour rester mono-pseudo (thegentleman31).
     allow_registration: bool = True
 
+    # ------------------------------------------------------------ paiements PayPal
+    # Identifiants de l'application REST PayPal (developer.paypal.com).
+    # Ce ne sont PAS des identifiants de compte ni des données de carte :
+    # l'acheteur saisit son moyen de paiement uniquement sur paypal.com.
+    paypal_env: str = "sandbox"  # sandbox / live
+    paypal_client_id: str | None = None
+    paypal_client_secret: str | None = None
+    paypal_webhook_id: str | None = None
+
     @property
     def db_dir(self) -> Path:
         return Path(self.db_path).parent
+
+    @property
+    def paypal_api_base(self) -> str:
+        if self.paypal_env.strip().lower() == "live":
+            return "https://api-m.paypal.com"
+        return "https://api-m.sandbox.paypal.com"
+
+    @property
+    def paypal_configured(self) -> bool:
+        return bool(
+            self.paypal_client_id and self.paypal_client_secret
+            and self.paypal_client_id.strip() and self.paypal_client_secret.strip()
+        )
 
 
 settings = Settings()

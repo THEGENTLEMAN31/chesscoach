@@ -2,13 +2,16 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button, Card, Spinner, Stat } from "../components/ui";
+import ProfileBadge from "../components/ProfileBadge";
 import { api } from "../lib/api";
 import { useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
+import { useGameSettingsState } from "../lib/game/settings";
 import type { PlayerProfile } from "../lib/profile-types";
 
 export default function Profile() {
   const { user } = useSession();
+  const game = useGameSettingsState();
   const { push } = useToast();
   const [timeClass, setTimeClass] = useState("global");
   const [objRapid, setObjRapid] = useState("");
@@ -54,7 +57,10 @@ export default function Profile() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Profil joueur</h1>
-          <p className="mt-0.5 text-sm text-muted">{user?.chesscom_username}</p>
+          <p className="mt-0.5 flex items-center gap-2 text-sm text-muted">
+            {user?.chesscom_username}
+            <ProfileBadge sku={game.equippedBadge} />
+          </p>
         </div>
       </div>
 

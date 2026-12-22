@@ -399,3 +399,25 @@ chacun avec exploration du code + recherches web. Rapport consolidé ci-dessous.
 - **UX** : ErrorBoundary, page 404, meta Open Graph/Twitter, robots.txt.
 - **Base URL** corrigée dans `.env` (cavalel.josebonga.com) : les liens email ne pointent plus
   vers l'ancien domaine.
+
+## Passe 22/12/2026 — boutique cosmétique & paiements PayPal
+- **Migration 11** : `payment_orders`, `cosmetic_purchases`, `payment_events` (user_version=11 en prod).
+- **Catalogue serveur** (`api/app/shop.py`) : 6 thèmes d'échiquier (1,99 €), 5 accents (1,49 €),
+  5 badges (1,49 €) + pack **Cavalel Plus** (9,99 €, paiement unique, débloque tout y compris
+  les futurs cosmétiques). L'analyse reste gratuite.
+- **PayPal Orders v2** (`api/app/paypal.py`, `api/app/routers/shop.py`) : redirection hébergée
+  (create → approve_url → retour `/boutique` → capture), vérification complète
+  statut/article/compte/devise/montant, octroi idempotent, webhook signé
+  `PAYMENT.CAPTURE.COMPLETED`. Aucune donnée bancaire ne transite par Cavalel.
+- **Endpoints** : `GET /api/shop/catalog`, `POST /api/shop/orders`,
+  `POST /api/shop/orders/{id}/capture`, `POST /api/shop/orders/{id}/cancel`,
+  `POST /api/shop/webhook`. Auth session obligatoire (sauf webhook signé).
+- **Frontend** : page `/boutique`, thèmes/accents premium verrouillés dans Réglages,
+  badge de profil équipable (sidebar + Profil), boutique liée dans sidebar/header mobile.
+  Déconnexion purge les cosmétiques locaux ; export RGPD inclut les achats.
+- **Config** : `PAYPAL_ENV`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`
+  dans `.env` (placeholders vides ajoutés). Déployé ; boutique visible mais achat désactivé
+  tant que les identifiants sandbox ne sont pas renseignés.
+- **Tests** : 13 pytest (dont 7 boutique + 2 client PayPal simulé) + 3 vitest + build OK.
+- **Reste à faire** : renseigner les identifiants sandbox (Client ID + Secret d'application
+  REST, jamais la carte), tester avec un compte acheteur sandbox, créer le webhook, puis live.

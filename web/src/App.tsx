@@ -5,6 +5,7 @@ import { Spinner } from "./components/ui";
 import { useSession } from "./lib/session";
 import Dashboard from "./pages/Dashboard";
 import Demo from "./pages/Demo";
+import Boutique from "./pages/Boutique";
 import GameReview from "./pages/GameReview";
 import Games from "./pages/Games";
 import Landing from "./pages/Landing";
@@ -71,6 +72,7 @@ export default function App() {
             <Route path="/progression" element={<Progression />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/training" element={<Training />} />
+            <Route path="/boutique" element={<Boutique />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/import" element={<Import />} />
             <Route path="/local/:id" element={<GameReview />} />

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { api, ApiError } from "./api";
+import { useShop } from "./shop";
 import type { AuthUser } from "./types";
 
 interface SessionState {
@@ -58,6 +59,8 @@ export const useSession = create<SessionState>()(
           /* on nettoie l'état local même si le cookie a expiré */
         }
         set({ user: null });
+        // Purge des cosmétiques débloqués (évite qu'un autre compte en profite).
+        useShop.getState().reset();
         // Purge du cache API PWA (évite les fuites de données entre comptes).
         try {
           await caches.delete("api-cache");

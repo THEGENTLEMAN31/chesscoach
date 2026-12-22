@@ -15,7 +15,7 @@ import aiosqlite
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 MIGRATIONS: dict[int, str] = {
     1: """
@@ -239,6 +239,39 @@ MIGRATIONS: dict[int, str] = {
         best2_uci   TEXT,
         computed_at TEXT NOT NULL DEFAULT (datetime('now')),
         PRIMARY KEY (game_id, ply)
+    );
+    """,
+    11: """
+    -- Boutique cosmétique : commandes PayPal et déblocages (paiement unique).
+    CREATE TABLE IF NOT EXISTS payment_orders (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        paypal_order_id TEXT NOT NULL UNIQUE,
+        username        TEXT NOT NULL,
+        sku             TEXT NOT NULL,
+        amount_cents    INTEGER NOT NULL,
+        currency        TEXT NOT NULL DEFAULT 'EUR',
+        status          TEXT NOT NULL DEFAULT 'created',
+        created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+        completed_at    TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_payment_orders_user ON payment_orders(username);
+
+    CREATE TABLE IF NOT EXISTS cosmetic_purchases (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        username        TEXT NOT NULL,
+        sku             TEXT NOT NULL,
+        paypal_order_id TEXT,
+        amount_cents    INTEGER,
+        currency        TEXT,
+        source          TEXT NOT NULL DEFAULT 'paypal',
+        created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(username, sku)
+    );
+
+    CREATE TABLE IF NOT EXISTS payment_events (
+        event_id     TEXT PRIMARY KEY,
+        event_type   TEXT,
+        processed_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     """,
 }
