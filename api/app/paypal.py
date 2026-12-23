@@ -201,9 +201,12 @@ class PayPalClient:
         }
 
     async def capture_order(self, order_id: str) -> dict[str, Any]:
+        # PayPal exige un corps JSON (au moins `{}`) et le Content-Type
+        # application/json sur /capture, sinon il répond 415 Unsupported Media Type.
         return await self._request(
             "POST",
             f"/v2/checkout/orders/{order_id}/capture",
+            json={},
             request_id=f"capture-{order_id}",
         )
 

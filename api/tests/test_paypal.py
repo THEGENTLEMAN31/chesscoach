@@ -21,6 +21,7 @@ def test_token_creation_capture_and_webhook(monkeypatch):
                 "url": str(request.url),
                 "auth": request.headers.get("authorization"),
                 "request_id": request.headers.get("paypal-request-id"),
+                "content_type": request.headers.get("content-type"),
                 "body": body,
             }
         )
@@ -98,6 +99,9 @@ def test_token_creation_capture_and_webhook(monkeypatch):
 
     capture_call = by_path["/v2/checkout/orders/ORDER-1/capture"]
     assert capture_call["request_id"] == "capture-ORDER-1"
+    # PayPal exige un corps JSON et le Content-Type sur /capture (sinon 415).
+    assert "application/json" in (capture_call["content_type"] or "")
+    assert capture_call["body"] == {}
     webhook_call = by_path["/v1/notifications/verify-webhook-signature"]
     assert webhook_call["body"]["webhook_id"] == "WH-1"
     assert webhook_call["body"]["transmission_id"] == "tx-1"
