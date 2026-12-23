@@ -77,17 +77,31 @@ VitePWA({
           "assets/**/*.{js,css,woff2,wasm}",
           "engine/worker.js",
           "engine/stockfish.js",
-          "index.html",
           "favicon.svg",
           "icon.svg",
           "icon-maskable.svg",
           "manifest.webmanifest",
         ],
+        // Pas de shell HTML précaché en cache-first : après un déploiement,
+        // un ancien index.html pouvait pointer vers des assets supprimés
+        // (écran blanc). Les navigations sont servies en NetworkFirst ci-dessous.
+        navigateFallback: null,
         // sql-wasm ≈ 650 ko précaché ; stockfish.wasm (7,3 Mo) est trop lourd
         // pour le precache d'installation → runtime CacheFirst (voir plus bas).
         maximumFileSizeToCacheInBytes: 1 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api/],
         runtimeCaching: [
+          {
+            // Navigations (HTML) : réseau d'abord, cache en repli hors-ligne.
+            urlPattern: ({ request }) => request.mode === "navigate",
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "pages",
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 5, maxAgeSeconds: 60 * 60 * 24 * 7 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
           {
             urlPattern: ({ url, request }) =>
               url.pathname.startsWith("/engine/") &&

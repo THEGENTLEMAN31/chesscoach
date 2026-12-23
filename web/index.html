@@ -28,6 +28,48 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Filet de sécurité anti-écran blanc : si l'app ne monte pas (ancien
+      // service worker / cache PWA incohérent après déploiement), on purge
+      // une seule fois SW + caches puis on recharge.
+      setTimeout(function () {
+        var root = document.getElementById("root");
+        if (!root || root.childElementCount > 0) return;
+        if (!("serviceWorker" in navigator)) return;
+        try {
+          if (sessionStorage.getItem("cavalel:boot-recovered")) return;
+          sessionStorage.setItem("cavalel:boot-recovered", "1");
+        } catch (e) {
+          return;
+        }
+        Promise.resolve()
+          .then(function () {
+            return navigator.serviceWorker.getRegistrations();
+          })
+          .then(function (regs) {
+            return Promise.all(
+              regs.map(function (reg) {
+                return reg.unregister();
+              }),
+            );
+          })
+          .catch(function () {})
+          .then(function () {
+            if (!("caches" in window)) return;
+            return caches.keys().then(function (keys) {
+              return Promise.all(
+                keys.map(function (key) {
+                  return caches.delete(key);
+                }),
+              );
+            });
+          })
+          .catch(function () {})
+          .then(function () {
+            window.location.reload();
+          });
+      }, 4000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

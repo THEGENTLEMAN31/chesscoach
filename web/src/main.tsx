@@ -10,6 +10,12 @@ import "./styles.css";
 
 initTheme();
 registerSW({ immediate: true });
+try {
+  // L'app a monté : autorise le filet anti-écran blanc lors d'un prochain déploiement.
+  sessionStorage.removeItem("cavalel:boot-recovered");
+} catch {
+  /* stockage indisponible : on ignore */
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {

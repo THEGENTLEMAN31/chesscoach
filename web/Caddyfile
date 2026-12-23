@@ -36,6 +36,11 @@
         -Server
     }
 
+    # Jamais de cache long sur le shell HTML (évite un index.html périmé
+    # pointant vers des assets supprimés après déploiement).
+    @html not path_regexp \.[a-zA-Z0-9]+$
+    header @html Cache-Control "no-cache, no-store, must-revalidate"
+
     @static {
         path *.js *.css *.wasm *.woff2 *.svg *.webmanifest
         not path /engine/*
