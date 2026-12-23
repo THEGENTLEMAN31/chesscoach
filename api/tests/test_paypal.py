@@ -109,6 +109,26 @@ def test_token_creation_capture_and_webhook(monkeypatch):
     assert sum(1 for c in calls if c["url"].endswith("/v1/oauth2/token")) == 1
 
 
+def test_verify_webhook_invalid_payload_returns_false():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/oauth2/token":
+            return httpx.Response(200, json={"access_token": "tok", "expires_in": 3600})
+        return httpx.Response(
+            400, json={"name": "INVALID_REQUEST", "message": "Invalid data provided"}
+        )
+
+    client = PayPalClient("cid", "secret", webhook_id="WH-1")
+    client._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    async def go():
+        try:
+            return await client.verify_webhook({}, {"id": "EV-1"})
+        finally:
+            await client.aclose()
+
+    assert asyncio.run(go()) is False
+
+
 def test_error_message_is_exposed():
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v1/oauth2/token":

@@ -226,7 +226,15 @@ class PayPalClient:
             "webhook_id": self.webhook_id,
             "webhook_event": event,
         }
-        data = await self._request(
-            "POST", "/v1/notifications/verify-webhook-signature", json=body
-        )
+        try:
+            data = await self._request(
+                "POST", "/v1/notifications/verify-webhook-signature", json=body
+            )
+        except PayPalError as exc:
+            # PayPal répond 400 « Invalid data provided » quand les en-têtes de
+            # signature sont absents ou malformés : c'est une signature invalide,
+            # pas une panne PayPal.
+            if exc.status in (400, 422):
+                return False
+            raise
         return data.get("verification_status") == "SUCCESS"
